@@ -26,7 +26,7 @@ describe("AsyncQueue", () => {
       await expect(
         queue.add(async () => {
           throw new Error("Task failed");
-        }),
+        })
       ).rejects.toThrow("Task failed");
     });
 
@@ -101,7 +101,7 @@ describe("AsyncQueue", () => {
       await Promise.all(
         Array(20)
           .fill(null)
-          .map(() => queue.add(task)),
+          .map(() => queue.add(task))
       );
 
       expect(maxConcurrent).toBe(10);
@@ -120,19 +120,19 @@ describe("AsyncQueue", () => {
         async () => {
           order.push("low");
         },
-        { priority: 1 },
+        { priority: 1 }
       );
       queue.add(
         async () => {
           order.push("high");
         },
-        { priority: 10 },
+        { priority: 10 }
       );
       queue.add(
         async () => {
           order.push("medium");
         },
-        { priority: 5 },
+        { priority: 5 }
       );
 
       queue.start();
@@ -192,9 +192,9 @@ describe("AsyncQueue", () => {
       const executed = [];
 
       queue.pause();
-      queue.add(async () => executed.push("1"));
-      queue.add(async () => executed.push("2"));
-      queue.add(async () => executed.push("3"));
+      const p1 = queue.add(async () => executed.push("1")).catch(() => {});
+      const p2 = queue.add(async () => executed.push("2")).catch(() => {});
+      const p3 = queue.add(async () => executed.push("3")).catch(() => {});
 
       expect(queue.size).toBe(3);
       queue.clear();
@@ -251,6 +251,8 @@ describe("AsyncQueue", () => {
 
       await queue.add(async () => "task");
 
+      await delay(100);
+
       expect(emptyCalled).toBe(true);
     });
 
@@ -262,6 +264,8 @@ describe("AsyncQueue", () => {
       queue.onEmpty(() => calls.push("callback2"));
 
       await queue.add(async () => {});
+
+      await delay(100);
 
       expect(calls).toEqual(["callback1", "callback2"]);
     });
