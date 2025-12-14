@@ -75,7 +75,16 @@ const ShapeFactory = {
     // Use switch or object lookup to create the right shape
     // Throw error for unknown types
 
-    return null; // Replace with implementation
+    switch (type) {
+      case "circle":
+        return new Circle(options);
+      case "rectangle":
+        return new Rectangle(options);
+      case "triangle":
+        return new Triangle(options);
+      default:
+        throw new Error(`Unknown shape: ${type}`);
+    }
   },
 };
 
@@ -87,7 +96,7 @@ const ShapeFactory = {
 class Factory {
   constructor() {
     // TODO: Initialize registry
-    // this.registry = new Map();
+    this.registry = new Map();
   }
 
   /**
@@ -101,6 +110,10 @@ class Factory {
   register(type, Class, options = {}) {
     // TODO: Implement register
     // Store the class and options in the registry
+    if (!type || typeof Class !== "function") {
+      throw new Error("Invalid type or class");
+    }
+    this.registry.set(type, { Class, options });
   }
 
   /**
@@ -111,7 +124,7 @@ class Factory {
   unregister(type) {
     // TODO: Implement unregister
 
-    throw new Error("Not implemented");
+    return this.registry.delete(type);
   }
 
   /**
@@ -133,7 +146,28 @@ class Factory {
 
     // Step 5: Create and return instance
 
-    return null; // Replace with implementation
+    if (!this.registry.has(type)) {
+      throw new Error(`Type not registered: ${type}`);
+    }
+
+    const { Class, options } = this.registry.get(type);
+
+    if (options.required) {
+      for (const key of options.required) {
+        if (!(key in args)) {
+          throw new Error(`Missing required field: ${key}`);
+        }
+      }
+    }
+
+    if (typeof options.validate === "function") {
+      const valid = options.validate(args);
+      if (!valid) {
+        throw new Error(`Validation failed for type: ${type}`);
+      }
+    }
+
+    return new Class(args);
   }
 
   /**
@@ -144,7 +178,7 @@ class Factory {
   has(type) {
     // TODO: Implement has
 
-    throw new Error("Not implemented");
+    return this.registry.has(type);
   }
 
   /**
@@ -154,7 +188,7 @@ class Factory {
   getTypes() {
     // TODO: Implement getTypes
 
-    throw new Error("Not implemented");
+    return Array.from(this.registry.keys());
   }
 
   /**
@@ -162,7 +196,7 @@ class Factory {
    */
   clear() {
     // TODO: Implement clear
-    throw new Error("Not implemented");
+    this.registry.clear();
   }
 }
 
