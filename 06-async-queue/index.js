@@ -14,10 +14,10 @@ class AsyncQueue {
     this.concurrency = options.concurrency || 1;
     this.autoStart = options.autoStart !== false;
 
-    this._queue = []; // Pending task entries
-    this._running = 0; // Currently running tasks
-    this._paused = !this.autoStart; // Start paused only if autoStart=false
-    this._emptyCallbacks = []; // onEmpty callbacks
+    this._queue = [];
+    this._running = 0;
+    this._paused = !this.autoStart;
+    this._emptyCallbacks = [];
   }
 
   /**
@@ -33,7 +33,6 @@ class AsyncQueue {
     return new Promise((resolve, reject) => {
       const entry = { task, priority, resolve, reject };
 
-      // Insert in priority order (higher priority first)
       const insertIndex = this._queue.findIndex((e) => e.priority < priority);
       if (insertIndex === -1) {
         this._queue.push(entry);
@@ -65,8 +64,6 @@ class AsyncQueue {
   clear() {
     const cancelError = new Error("Task cancelled: queue cleared");
     cancelError.name = "CancellationError";
-
-    // This is the key line:
 
     while (this._queue.length > 0) {
       const entry = this._queue.shift();
@@ -130,7 +127,7 @@ class AsyncQueue {
   _checkEmpty() {
     if (this.size === 0 && this._running === 0) {
       const callbacks = this._emptyCallbacks;
-      this._emptyCallbacks = []; // clear so called only once per drain
+      this._emptyCallbacks = [];
 
       callbacks.forEach((cb) => {
         try {

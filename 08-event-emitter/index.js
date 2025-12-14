@@ -6,7 +6,7 @@
 class EventEmitter {
   constructor() {
     // TODO: Initialize event storage
-    // this.events = new Map(); // or {}
+    this.events = new Map();
   }
 
   /**
@@ -24,7 +24,19 @@ class EventEmitter {
 
     // Step 3: Return this for chaining
 
-    return null; // Broken: should return this
+    if (typeof listener !== "function") {
+      throw new TypeError("Listener must be a function");
+    }
+
+    let listeners = this.events.get(event);
+    if (!listeners) {
+      listeners = [];
+      this.events.set(event, listeners);
+    }
+
+    listeners.push({ listener, once: false });
+
+    return this;
   }
 
   /**
@@ -43,7 +55,25 @@ class EventEmitter {
 
     // Step 3: Return this for chaining
 
-    return null; // Broken: should return this
+    if (typeof listener !== "function") return this;
+
+    const listeners = this.events.get(event);
+    if (!listeners) return this;
+
+    // Remove only the FIRST matching listener (exact function reference)
+    for (let i = 0; i < listeners.length; i++) {
+      if (listeners[i].listener === listener) {
+        listeners.splice(i, 1);
+        break; // Only remove the first occurrence
+      }
+    }
+
+    // Clean up empty array
+    if (listeners.length === 0) {
+      this.events.delete(event);
+    }
+
+    return this;
   }
 
   /**
@@ -64,7 +94,24 @@ class EventEmitter {
 
     // Step 4: Return true
 
-    throw new Error("Not implemented");
+    const listeners = this.events.get(event);
+    if (!listeners || listeners.length === 0) {
+      return false;
+    }
+
+    // Work on a copy to prevent issues with modifications during iteration
+    const copy = listeners.slice();
+
+    for (const entry of copy) {
+      entry.listener.apply(this, args);
+
+      // If it's a once listener, remove it after firing
+      if (entry.once) {
+        this.off(event, entry.listener);
+      }
+    }
+
+    return true;
   }
 
   /**
@@ -86,7 +133,21 @@ class EventEmitter {
 
     // Step 4: Return this for chaining
 
-    return null; // Broken: should return this
+    if (typeof listener !== "function") {
+      throw new TypeError("Listener must be a function");
+    }
+
+    // We register the original listener directly with once: true
+    // This way off(event, listener) can find and remove it by exact reference
+    let listeners = this.events.get(event);
+    if (!listeners) {
+      listeners = [];
+      this.events.set(event, listeners);
+    }
+
+    listeners.push({ listener, once: true });
+
+    return this;
   }
 
   /**
@@ -100,7 +161,12 @@ class EventEmitter {
     // If event is provided, remove only that event's listeners
     // If no event, clear all events
 
-    return null; // Broken: should return this
+    if (arguments.length === 0) {
+      this.events.clear();
+    } else {
+      this.events.delete(event);
+    }
+    return this;
   }
 
   /**
@@ -113,7 +179,11 @@ class EventEmitter {
 
     // Return copy of listeners array, or empty array if none
 
-    throw new Error("Not implemented");
+    const listeners = this.events.get(event);
+    if (!listeners) return [];
+
+    // Return a copy of the original listener functions
+    return listeners.map((entry) => entry.listener);
   }
 
   /**
@@ -124,7 +194,8 @@ class EventEmitter {
   listenerCount(event) {
     // TODO: Implement listenerCount
 
-    throw new Error("Not implemented");
+    const listeners = this.events.get(event);
+    return listeners ? listeners.length : 0;
   }
 }
 
