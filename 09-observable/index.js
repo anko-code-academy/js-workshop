@@ -9,8 +9,7 @@ class Observable {
    * @param {Function} subscribeFn - Function called with subscriber on subscribe
    */
   constructor(subscribeFn) {
-    // TODO: Store the subscribe function
-    // this._subscribeFn = subscribeFn;
+    this._subscribeFn = subscribeFn;
   }
 
   /**
@@ -19,23 +18,50 @@ class Observable {
    * @returns {Object} Subscription with unsubscribe method
    */
   subscribe(observer) {
-    // TODO: Implement subscribe
-
     // Step 1: Normalize observer (handle function shorthand)
-    // If observer is a function, wrap it: { next: observer }
+    const normalizedObserver =
+      typeof observer === "function" ? { next: observer } : observer;
 
-    // Step 2: Create a subscriber object that:
-    //   - Has next, error, complete methods
-    //   - Tracks if completed/errored (stops accepting values)
-    //   - Calls observer methods when appropriate
+    // Step 2: Create a subscriber object
+    let isActive = true;
+    let cleanupFn = null;
+
+    const subscriber = {
+      next: (value) => {
+        if (isActive && normalizedObserver.next) {
+          normalizedObserver.next(value);
+        }
+      },
+      error: (err) => {
+        if (isActive) {
+          isActive = false;
+          if (normalizedObserver.error) {
+            normalizedObserver.error(err);
+          }
+        }
+      },
+      complete: () => {
+        if (isActive) {
+          isActive = false;
+          if (normalizedObserver.complete) {
+            normalizedObserver.complete();
+          }
+        }
+      },
+    };
 
     // Step 3: Call the subscribe function with the subscriber
-
-    // Step 4: Handle cleanup function returned by subscribeFn
+    cleanupFn = this._subscribeFn(subscriber);
 
     // Step 5: Return subscription object with unsubscribe method
-
-    throw new Error("Not implemented");
+    return {
+      unsubscribe: () => {
+        isActive = false;
+        if (cleanupFn && typeof cleanupFn === "function") {
+          cleanupFn();
+        }
+      },
+    };
   }
 
   /**
@@ -44,14 +70,15 @@ class Observable {
    * @returns {Observable} New Observable with transformed values
    */
   map(fn) {
-    // TODO: Implement map operator
+    return new Observable((subscriber) => {
+      const subscription = this.subscribe({
+        next: (value) => subscriber.next(fn(value)),
+        error: (err) => subscriber.error(err),
+        complete: () => subscriber.complete(),
+      });
 
-    // Return new Observable that:
-    // - Subscribes to source (this)
-    // - Calls fn on each value
-    // - Emits transformed value
-
-    return new Observable(() => {}); // Broken: Replace with implementation
+      return () => subscription.unsubscribe();
+    });
   }
 
   /**
@@ -60,13 +87,19 @@ class Observable {
    * @returns {Observable} New Observable with filtered values
    */
   filter(predicate) {
-    // TODO: Implement filter operator
+    return new Observable((subscriber) => {
+      const subscription = this.subscribe({
+        next: (value) => {
+          if (predicate(value)) {
+            subscriber.next(value);
+          }
+        },
+        error: (err) => subscriber.error(err),
+        complete: () => subscriber.complete(),
+      });
 
-    // Return new Observable that:
-    // - Subscribes to source (this)
-    // - Only emits values where predicate returns true
-
-    return new Observable(() => {}); // Broken: Replace with implementation
+      return () => subscription.unsubscribe();
+    });
   }
 
   /**
@@ -75,14 +108,31 @@ class Observable {
    * @returns {Observable} New Observable limited to count values
    */
   take(count) {
-    // TODO: Implement take operator
+    return new Observable((subscriber) => {
+      let taken = 0;
+      let completed = false;
 
-    // Return new Observable that:
-    // - Subscribes to source (this)
-    // - Emits first `count` values
-    // - Completes after `count` values
+      const subscription = this.subscribe({
+        next: (value) => {
+          if (!completed && taken < count) {
+            subscriber.next(value);
+            taken++;
+            if (taken === count) {
+              completed = true;
+              subscriber.complete();
+            }
+          }
+        },
+        error: (err) => subscriber.error(err),
+        complete: () => {
+          if (!completed) {
+            subscriber.complete();
+          }
+        },
+      });
 
-    return new Observable(() => {}); // Broken: Replace with implementation
+      return () => subscription.unsubscribe();
+    });
   }
 
   /**
@@ -91,14 +141,23 @@ class Observable {
    * @returns {Observable} New Observable that skips first count values
    */
   skip(count) {
-    // TODO: Implement skip operator
+    return new Observable((subscriber) => {
+      let skipped = 0;
 
-    // Return new Observable that:
-    // - Subscribes to source (this)
-    // - Ignores first `count` values
-    // - Emits remaining values
+      const subscription = this.subscribe({
+        next: (value) => {
+          if (skipped < count) {
+            skipped++;
+          } else {
+            subscriber.next(value);
+          }
+        },
+        error: (err) => subscriber.error(err),
+        complete: () => subscriber.complete(),
+      });
 
-    return new Observable(() => {}); // Broken: Replace with implementation
+      return () => subscription.unsubscribe();
+    });
   }
 
   /**
@@ -107,15 +166,11 @@ class Observable {
    * @returns {Observable} Observable that emits array values
    */
   static from(array) {
-    // TODO: Implement from
-
-    // Return new Observable that:
-    // - Emits each array element
-    // - Completes after last element
-
     return new Observable((subscriber) => {
-      // subscriber.next(...) for each
-      // subscriber.complete()
+      for (const value of array) {
+        subscriber.next(value);
+      }
+      subscriber.complete();
     });
   }
 
@@ -125,10 +180,6 @@ class Observable {
    * @returns {Observable} Observable that emits single value
    */
   static of(...values) {
-    // TODO: Implement of
-
-    // Return new Observable that emits all values then completes
-
     return Observable.from(values);
   }
 }
