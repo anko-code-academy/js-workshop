@@ -61,8 +61,6 @@ class Triangle {
  * A factory object that creates shapes based on type.
  */
 const ShapeFactory = {
-  // TODO: Implement create method
-
   /**
    * Create a shape instance
    * @param {string} type - Shape type ('circle', 'rectangle', 'triangle')
@@ -70,12 +68,16 @@ const ShapeFactory = {
    * @returns {Object} Shape instance
    */
   create(type, options) {
-    // TODO: Implement factory logic
-
-    // Use switch or object lookup to create the right shape
-    // Throw error for unknown types
-
-    return null; // Replace with implementation
+    switch (type) {
+      case "circle":
+        return new Circle(options);
+      case "rectangle":
+        return new Rectangle(options);
+      case "triangle":
+        return new Triangle(options);
+      default:
+        throw new Error(`Unknown shape type: ${type}`);
+    }
   },
 };
 
@@ -86,8 +88,7 @@ const ShapeFactory = {
  */
 class Factory {
   constructor() {
-    // TODO: Initialize registry
-    // this.registry = new Map();
+    this.registry = new Map();
   }
 
   /**
@@ -99,8 +100,7 @@ class Factory {
    * @param {Function} [options.validate] - Validation function
    */
   register(type, Class, options = {}) {
-    // TODO: Implement register
-    // Store the class and options in the registry
+    this.registry.set(type, { Class, options });
   }
 
   /**
@@ -109,9 +109,7 @@ class Factory {
    * @returns {boolean} true if type was registered
    */
   unregister(type) {
-    // TODO: Implement unregister
-
-    throw new Error("Not implemented");
+    return this.registry.delete(type);
   }
 
   /**
@@ -121,19 +119,32 @@ class Factory {
    * @returns {Object} Instance of the type
    */
   create(type, args = {}) {
-    // TODO: Implement create
+    // Check if type is registered
+    if (!this.registry.has(type)) {
+      throw new Error(`Type '${type}' is not registered`);
+    }
 
-    // Step 1: Check if type is registered
+    // Get the class and options
+    const { Class, options } = this.registry.get(type);
 
-    // Step 2: Get the class and options
+    // Validate required fields
+    if (options.required) {
+      for (const field of options.required) {
+        if (!(field in args)) {
+          throw new Error(`Missing required field: ${field}`);
+        }
+      }
+    }
 
-    // Step 3: Validate required fields (if specified)
+    // Run custom validation
+    if (options.validate) {
+      if (!options.validate(args)) {
+        throw new Error(`Validation failed for type '${type}'`);
+      }
+    }
 
-    // Step 4: Run custom validation (if specified)
-
-    // Step 5: Create and return instance
-
-    return null; // Replace with implementation
+    // Create and return instance
+    return new Class(args);
   }
 
   /**
@@ -142,9 +153,7 @@ class Factory {
    * @returns {boolean}
    */
   has(type) {
-    // TODO: Implement has
-
-    throw new Error("Not implemented");
+    return this.registry.has(type);
   }
 
   /**
@@ -152,17 +161,14 @@ class Factory {
    * @returns {string[]}
    */
   getTypes() {
-    // TODO: Implement getTypes
-
-    throw new Error("Not implemented");
+    return Array.from(this.registry.keys());
   }
 
   /**
    * Clear all registered types
    */
   clear() {
-    // TODO: Implement clear
-    throw new Error("Not implemented");
+    this.registry.clear();
   }
 }
 
