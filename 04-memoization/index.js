@@ -11,46 +11,50 @@
  * @returns {Function} Memoized function with cache control methods
  */
 function memoize(fn, options = {}) {
-  // TODO: Implement memoization
+  const { maxSize, ttl, keyGenerator } = options;
+  const cache = new Map();
 
-  // Step 1: Extract options with defaults
-  // const { maxSize, ttl, keyGenerator } = options;
+  const defaultKeyGenerator = (args) => JSON.stringify(args);
+  const getKey = keyGenerator || defaultKeyGenerator;
 
-  // Step 2: Create the cache (use Map for ordered keys)
-  // const cache = new Map();
+  function memoized(...args) {
+    const key = getKey(args);
 
-  // Step 3: Create default key generator
-  // Default: JSON.stringify(args) or args.join(',')
+    if (cache.has(key)) {
+      const entry = cache.get(key);
 
-  // Step 4: Create the memoized function
-  // - Generate cache key from arguments
-  // - Check if key exists and is not expired (TTL)
-  // - If cached, return cached value
-  // - If not cached, call fn and store result
-  // - Handle maxSize eviction (remove oldest)
+      // Check TTL expiration
+      if (ttl && Date.now() - entry.timestamp > ttl) {
+        cache.delete(key);
+      } else {
+        return entry.value;
+      }
+    }
 
-  // Step 5: Add cache control methods
-  // memoized.cache = {
-  //   clear: () => cache.clear(),
-  //   delete: (key) => cache.delete(key),
-  //   has: (key) => cache.has(key),
-  //   get size() { return cache.size; }
-  // };
+    // Call original function
+    const result = fn.apply(this, args);
 
-  // Step 6: Return memoized function
+    // Evict oldest if maxSize reached
+    if (maxSize && cache.size >= maxSize) {
+      const oldestKey = cache.keys().next().value;
+      cache.delete(oldestKey);
+    }
 
-  // Return placeholder that doesn't work
-  const memoized = function () {
-    return undefined;
-  };
+    // Store result with timestamp
+    cache.set(key, { value: result, timestamp: Date.now() });
+
+    return result;
+  }
+
   memoized.cache = {
-    clear: () => {},
-    delete: () => false,
-    has: () => false,
+    clear: () => cache.clear(),
+    delete: (key) => cache.delete(key),
+    has: (key) => cache.has(key),
     get size() {
-      return -1;
+      return cache.size;
     },
   };
+
   return memoized;
 }
 
