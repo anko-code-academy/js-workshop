@@ -3,8 +3,7 @@
  */
 class Container {
   constructor() {
-    // TODO: Initialize registry
-    // this.registry = new Map();
+    this.registry = new Map();
   }
 
   /**
@@ -16,9 +15,13 @@ class Container {
    * @param {boolean} [options.singleton=false] - Whether to create singleton
    */
   register(name, Class, dependencies = [], options = {}) {
-    // TODO: Implement register
-    // Store in registry:
-    // { type: 'class', Class, dependencies, singleton, instance: null }
+    this.registry.set(name, {
+      type: "class",
+      Class,
+      dependencies,
+      singleton: options.singleton || false,
+      instance: null,
+    });
   }
 
   /**
@@ -27,9 +30,10 @@ class Container {
    * @param {*} instance - Instance to register
    */
   registerInstance(name, instance) {
-    // TODO: Implement registerInstance
-    // Store in registry:
-    // { type: 'instance', instance }
+    this.registry.set(name, {
+      type: "instance",
+      instance,
+    });
   }
 
   /**
@@ -40,9 +44,13 @@ class Container {
    * @param {Object} [options={}] - Registration options
    */
   registerFactory(name, factory, dependencies = [], options = {}) {
-    // TODO: Implement registerFactory
-    // Store in registry:
-    // { type: 'factory', factory, dependencies, singleton, instance: null }
+    this.registry.set(name, {
+      type: "factory",
+      factory,
+      dependencies,
+      singleton: options.singleton || false,
+      instance: null,
+    });
   }
 
   /**
@@ -52,32 +60,56 @@ class Container {
    * @returns {*} The resolved instance
    */
   resolve(name, resolutionStack = new Set()) {
-    // TODO: Implement resolve
+    // Check if service is registered
+    if (!this.registry.has(name)) {
+      throw new Error(`Service '${name}' is not registered`);
+    }
 
-    // Step 1: Check if service is registered
-    // Throw error if not found
+    // Check for circular dependencies
+    if (resolutionStack.has(name)) {
+      throw new Error(`Circular dependency detected: ${name}`);
+    }
 
-    // Step 2: Check for circular dependencies
-    // If name is already in resolutionStack, throw error
+    const registration = this.registry.get(name);
 
-    // Step 3: Get registration from registry
+    // Handle instance type
+    if (registration.type === "instance") {
+      return registration.instance;
+    }
 
-    // Step 4: Handle different types:
+    // Handle class and factory types
+    if (registration.type === "class" || registration.type === "factory") {
+      // Return cached singleton if exists
+      if (registration.singleton && registration.instance !== null) {
+        return registration.instance;
+      }
 
-    // For 'instance':
-    //   - Return the stored instance
+      // Add to resolution stack
+      resolutionStack.add(name);
 
-    // For 'class' or 'factory':
-    //   - If singleton and instance exists, return instance
-    //   - Add name to resolutionStack
-    //   - Resolve all dependencies recursively
-    //   - Create instance (new Class(...deps) or factory(...deps))
-    //   - Remove name from resolutionStack
-    //   - If singleton, cache instance
-    //   - Return instance
+      // Resolve dependencies
+      const deps = registration.dependencies.map((dep) =>
+        this.resolve(dep, resolutionStack),
+      );
 
-    // Broken: returns undefined (causes test assertions to fail)
-    return undefined;
+      // Create instance
+      let instance;
+      if (registration.type === "class") {
+        instance = new registration.Class(...deps);
+      } else {
+        instance = registration.factory(...deps);
+      }
+
+      // Remove from resolution stack
+      resolutionStack.delete(name);
+
+      // Cache if singleton
+      if (registration.singleton) {
+        registration.instance = instance;
+      }
+
+      return instance;
+    }
   }
 
   /**
@@ -86,8 +118,7 @@ class Container {
    * @returns {boolean}
    */
   has(name) {
-    // TODO: Implement has
-    throw new Error("Not implemented");
+    return this.registry.has(name);
   }
 
   /**
@@ -96,16 +127,14 @@ class Container {
    * @returns {boolean} true if was registered
    */
   unregister(name) {
-    // TODO: Implement unregister
-    throw new Error("Not implemented");
+    return this.registry.delete(name);
   }
 
   /**
    * Clear all registrations
    */
   clear() {
-    // TODO: Implement clear
-    throw new Error("Not implemented");
+    this.registry.clear();
   }
 
   /**
@@ -113,8 +142,7 @@ class Container {
    * @returns {string[]}
    */
   getRegistrations() {
-    // TODO: Implement getRegistrations
-    throw new Error("Not implemented");
+    return Array.from(this.registry.keys());
   }
 }
 
@@ -125,14 +153,16 @@ class Container {
  * @returns {Container} Child container
  */
 function createChildContainer(parent) {
-  // TODO: Implement createChildContainer
-
-  // Create a new container that:
-  // - First checks its own registry
-  // - Falls back to parent for unregistered services
-
   const child = new Container();
-  // Override resolve to check parent...
+  const originalResolve = child.resolve.bind(child);
+
+  child.resolve = function (name, resolutionStack = new Set()) {
+    if (this.registry.has(name)) {
+      return originalResolve(name, resolutionStack);
+    }
+    return parent.resolve(name, resolutionStack);
+  };
+
   return child;
 }
 
