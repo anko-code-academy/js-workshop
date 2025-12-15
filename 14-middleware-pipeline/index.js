@@ -133,7 +133,6 @@ function compose(middleware) {
 
       const fn = middleware[index];
 
-      // Prevent multiple calls to next()
       let called = false;
       const next = () => {
         if (called) {
