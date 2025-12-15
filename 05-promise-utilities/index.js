@@ -31,7 +31,31 @@ function promiseAll(promises) {
 
   // });
 
-  return Promise.reject(new Error("Not implemented")); // Broken: Replace with your implementation
+  return new Promise((resolve, reject) => {
+    const promiseArray = Array.from(promises);
+
+    if (promiseArray.length === 0) {
+      return resolve([]);
+    }
+
+    const results = new Array(promiseArray.length);
+    let completed = 0;
+
+    promiseArray.forEach((promise, index) => {
+      Promise.resolve(promise)
+        .then((value) => {
+          results[index] = value;
+          completed++;
+
+          if (completed === promiseArray.length) {
+            resolve(results);
+          }
+        })
+        .catch((error) => {
+          reject(error);
+        });
+    });
+  });
 }
 
 /**
@@ -55,7 +79,18 @@ function promiseRace(promises) {
 
   // Step 4: For each promise, attach then/catch that resolves/rejects the race
 
-  return new Promise(() => {}); // Replace with your implementation
+  const promiseArray = Array.from(promises);
+
+  // Empty iterable → returns a promise that never settles
+  if (promiseArray.length === 0) {
+    return new Promise(() => {}); // Pending forever
+  }
+
+  return new Promise((resolve, reject) => {
+    promiseArray.forEach((promise) => {
+      Promise.resolve(promise).then(resolve).catch(reject);
+    });
+  });
 }
 
 /**
@@ -85,7 +120,34 @@ function promiseAllSettled(promises) {
   // - Never reject the outer promise
   // - Resolve when all have settled
 
-  return Promise.reject(new Error("Not implemented")); // Broken: Replace with your implementation
+  return new Promise((resolve) => {
+    const promiseArray = Array.from(promises);
+
+    if (promiseArray.length === 0) {
+      return resolve([]);
+    }
+
+    const results = new Array(promiseArray.length);
+    let settledCount = 0;
+
+    const checkAllSettled = () => {
+      settledCount++;
+      if (settledCount === promiseArray.length) {
+        resolve(results);
+      }
+    };
+
+    promiseArray.forEach((promise, index) => {
+      Promise.resolve(promise)
+        .then((value) => {
+          results[index] = { status: "fulfilled", value };
+        })
+        .catch((reason) => {
+          results[index] = { status: "rejected", reason };
+        })
+        .finally(checkAllSettled);
+    });
+  });
 }
 
 /**
@@ -118,7 +180,31 @@ function promiseAny(promises) {
   // Note: AggregateError is created like:
   // new AggregateError(errorsArray, 'All promises were rejected')
 
-  return Promise.reject(new AggregateError([], "No promises")); // Replace
+  return new Promise((resolve, reject) => {
+    const promiseArray = Array.from(promises);
+
+    if (promiseArray.length === 0) {
+      return reject(new AggregateError([], "All promises were rejected"));
+    }
+
+    const errors = new Array(promiseArray.length);
+    let rejectedCount = 0;
+
+    promiseArray.forEach((promise, index) => {
+      Promise.resolve(promise)
+        .then((value) => {
+          resolve(value);
+        })
+        .catch((error) => {
+          errors[index] = error;
+          rejectedCount++;
+
+          if (rejectedCount === promiseArray.length) {
+            reject(new AggregateError(errors, "All promises were rejected"));
+          }
+        });
+    });
+  });
 }
 
 module.exports = { promiseAll, promiseRace, promiseAllSettled, promiseAny };

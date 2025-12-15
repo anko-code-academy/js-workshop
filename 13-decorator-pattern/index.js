@@ -26,7 +26,12 @@ function withLogging(fn) {
   // Note: Preserve 'this' context using apply/call
 
   // Broken: throws error
-  throw new Error("Not implemented");
+  return function (...args) {
+    log(`Calling ${fn.name || "anonymous"} with args: ${JSON.stringify(args)}`);
+    const result = fn.apply(this, args);
+    log(`${fn.name || "anonymous"} returned: ${JSON.stringify(result)}`);
+    return result;
+  };
 }
 
 /**
@@ -50,7 +55,13 @@ function withTiming(fn) {
 
   // Step 5: Return result
 
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    const start = Date.now();
+    const result = fn.apply(this, args);
+    const end = Date.now();
+    log(`${fn.name || "anonymous"} took ${end - start}ms`);
+    return result;
+  };
 }
 
 /**
@@ -76,7 +87,21 @@ function withRetry(fn, maxRetries = 3) {
 
   // Step 4: If all retries fail, throw the last error
 
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    let attempts = 0;
+    let lastError;
+
+    while (attempts <= maxRetries) {
+      try {
+        return fn.apply(this, args);
+      } catch (err) {
+        lastError = err;
+        attempts++;
+      }
+    }
+
+    throw lastError;
+  };
 }
 
 /**
@@ -92,7 +117,19 @@ function withMemoize(fn) {
 
   // Similar to memoization assignment but as a decorator
 
-  return () => undefined; // Broken placeholder
+  const cache = new Map();
+
+  return function (...args) {
+    const key = JSON.stringify(args);
+
+    if (cache.has(key)) {
+      return cache.get(key);
+    }
+
+    const result = fn.apply(this, args);
+    cache.set(key, result);
+    return result;
+  };
 }
 
 /**
@@ -115,7 +152,12 @@ function withValidation(fn, validator) {
 
   // Step 4: If passes, call original function
 
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    if (!validator(...args)) {
+      throw new Error("Validation failed");
+    }
+    return fn.apply(this, args);
+  };
 }
 
 /**
@@ -139,7 +181,21 @@ function withCache(obj, methodName) {
   // Step 4: Return the object
 
   // Broken: deletes the method instead of caching it
-  delete obj[methodName];
+  const original = obj[methodName];
+  const cache = new Map();
+
+  obj[methodName] = function (...args) {
+    const key = JSON.stringify(args);
+
+    if (cache.has(key)) {
+      return cache.get(key);
+    }
+
+    const result = original.apply(this, args);
+    cache.set(key, result);
+    return result;
+  };
+
   return obj;
 }
 
@@ -160,7 +216,9 @@ function compose(...decorators) {
   // Example: compose(a, b, c)(fn) = a(b(c(fn)))
 
   return (fn) => {
-    throw new Error("Not implemented");
+    return decorators.reduceRight((acc, decorator) => {
+      return decorator(acc);
+    }, fn);
   };
 }
 
@@ -178,7 +236,9 @@ function pipe(...decorators) {
   // Same as compose but left-to-right
 
   return (fn) => {
-    throw new Error("Not implemented");
+    return decorators.reduce((acc, decorator) => {
+      return decorator(acc);
+    }, fn);
   };
 }
 

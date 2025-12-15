@@ -12,18 +12,31 @@ function debounce(fn, delay) {
   // TODO: Implement debounce
 
   // Step 1: Create a variable to store the timeout ID
-
+  let timeoutID = null;
   // Step 2: Create the debounced function that:
   //   - Clears any existing timeout
   //   - Sets a new timeout to call fn after delay
   //   - Preserves `this` context and arguments
+  const debounced = function (...args) {
+    const context = this;
+    if (timeoutID !== null) {
+      clearTimeout(timeoutID);
+    }
 
+    timeoutID = setTimeout(() => {
+      fn.apply(context, args);
+      timeoutID = null;
+    }, delay);
+  };
   // Step 3: Add a cancel() method to clear pending timeout
-
+  debounced.cancel = function () {
+    if (timeoutID !== null) {
+      clearTimeout(timeoutID);
+      timeoutID = null;
+    }
+  };
   // Step 4: Return the debounced function
-
-  // Return a placeholder that doesn't work
-  throw new Error("Not implemented");
+  return debounced;
 }
 
 /**
@@ -42,18 +55,44 @@ function throttle(fn, limit) {
   // Step 1: Create variables to track:
   //   - Whether we're currently in a throttle period
   //   - The timeout ID for cleanup
-
+  let lastCall = 0;
+  let timeoutID = null;
   // Step 2: Create the throttled function that:
   //   - If not throttling, execute fn immediately and start throttle period
   //   - If throttling, ignore the call
   //   - Preserves `this` context and arguments
+  const throttled = function (...args) {
+    const context = this;
+    const now = Date.now();
 
+    if (now - lastCall >= limit) {
+      fn.apply(context, args);
+      lastCall = now;
+
+      if (timeoutID !== null) {
+        clearTimeout(timeoutID);
+        timeoutID = null;
+      }
+      return;
+    }
+
+    clearTimeout(timeoutID);
+    timeoutID = setTimeout(() => {
+      fn.apply(context, args);
+      lastCall = Date.now();
+      timeoutID = null;
+    }, limit - (now - lastCall));
+  };
   // Step 3: Add a cancel() method to reset throttle state
-
+  throttled.cancel = function () {
+    if (timeoutID !== null) {
+      clearTimeout(timeoutID);
+      timeoutID = null;
+    }
+    lastCall = 0;
+  };
   // Step 4: Return the throttled function
-
-  // Return a placeholder that doesn't work
-  throw new Error("Not implemented");
+  return throttled;
 }
 
 module.exports = { debounce, throttle };

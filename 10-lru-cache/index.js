@@ -14,6 +14,13 @@ class LRUCache {
     // this.capacity = capacity;
     // Step 2: Create storage (Map recommended)
     // this.cache = new Map();
+
+    if (capacity <= 0) {
+      throw new Error("Capacity must be positive");
+    }
+
+    this.capacity = capacity;
+    this.cache = new Map();
   }
 
   /**
@@ -33,7 +40,16 @@ class LRUCache {
 
     // Step 3: If not exists, return undefined
 
-    throw new Error("Not implemented");
+    if (!this.cache.has(key)) {
+      return undefined;
+    }
+
+    const value = this.cache.get(key);
+    // update recency
+    this.cache.delete(key);
+    this.cache.set(key, value);
+
+    return value;
   }
 
   /**
@@ -46,6 +62,17 @@ class LRUCache {
     // Step 1: If key already exists, delete it first (to update position)
     // Step 2: If at capacity, evict least recently used (first item)
     // Step 3: Add the new key-value pair (goes to end = most recent)
+
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    }
+    // If at capacity, evict least recently used
+    else if (this.cache.size >= this.capacity) {
+      const leastRecentKey = this.cache.keys().next().value;
+      this.cache.delete(leastRecentKey);
+    }
+
+    this.cache.set(key, value);
   }
 
   /**
@@ -56,7 +83,7 @@ class LRUCache {
   has(key) {
     // TODO: Implement has
 
-    throw new Error("Not implemented");
+    return this.cache.has(key);
   }
 
   /**
@@ -67,7 +94,7 @@ class LRUCache {
   delete(key) {
     // TODO: Implement delete
 
-    throw new Error("Not implemented");
+    return this.cache.delete(key);
   }
 
   /**
@@ -75,7 +102,7 @@ class LRUCache {
    */
   clear() {
     // TODO: Implement clear
-    throw new Error("Not implemented");
+    this.cache.clear();
   }
 
   /**
@@ -85,7 +112,7 @@ class LRUCache {
   get size() {
     // TODO: Return current size
 
-    throw new Error("Not implemented");
+    return this.cache.size;
   }
 
   /**
@@ -95,7 +122,7 @@ class LRUCache {
   keys() {
     // TODO: Return array of keys
 
-    throw new Error("Not implemented");
+    return Array.from(this.cache.keys());
   }
 
   /**
@@ -105,7 +132,7 @@ class LRUCache {
   values() {
     // TODO: Return array of values
 
-    throw new Error("Not implemented");
+    return Array.from(this.cache.values());
   }
 }
 

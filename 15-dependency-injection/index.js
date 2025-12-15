@@ -4,7 +4,7 @@
 class Container {
   constructor() {
     // TODO: Initialize registry
-    // this.registry = new Map();
+    this.registry = new Map();
   }
 
   /**
@@ -19,6 +19,23 @@ class Container {
     // TODO: Implement register
     // Store in registry:
     // { type: 'class', Class, dependencies, singleton, instance: null }
+
+    if (typeof name !== "string" || !name) {
+      throw new Error("Service name must be a non-empty string");
+    }
+    if (typeof Class !== "function") {
+      throw new Error("Class must be a function");
+    }
+
+    this.registry.set(name, {
+      type: "class",
+      value: Class,
+      dependencies: dependencies || [],
+      singleton: !!options.singleton,
+      instance: null,
+    });
+
+    return this;
   }
 
   /**
@@ -30,6 +47,17 @@ class Container {
     // TODO: Implement registerInstance
     // Store in registry:
     // { type: 'instance', instance }
+
+    if (typeof name !== "string" || !name) {
+      throw new Error("Service name must be a non-empty string");
+    }
+
+    this.registry.set(name, {
+      type: "instance",
+      instance,
+    });
+
+    return this;
   }
 
   /**
@@ -43,6 +71,23 @@ class Container {
     // TODO: Implement registerFactory
     // Store in registry:
     // { type: 'factory', factory, dependencies, singleton, instance: null }
+
+    if (typeof name !== "string" || !name) {
+      throw new Error("Service name must be a non-empty string");
+    }
+    if (typeof factory !== "function") {
+      throw new Error("Factory must be a function");
+    }
+
+    this.registry.set(name, {
+      type: "factory",
+      value: factory,
+      dependencies: dependencies || [],
+      singleton: !!options.singleton,
+      instance: null,
+    });
+
+    return this;
   }
 
   /**
@@ -77,7 +122,75 @@ class Container {
     //   - Return instance
 
     // Broken: returns undefined (causes test assertions to fail)
-    return undefined;
+    if (typeof name !== "string" || !name) {
+      throw new Error("Service name must be a non-empty string");
+    }
+    if (typeof factory !== "function") {
+      throw new Error("Factory must be a function");
+    }
+
+    this.registry.set(name, {
+      type: "factory",
+      value: factory,
+      dependencies: dependencies || [],
+      singleton: !!options.singleton,
+      instance: null,
+    });
+
+    return this;
+  }
+
+  /**
+   * Resolve a service by name
+   * @param {string} name - Service name
+   * @param {Set} [resolutionStack] - Stack for circular dependency detection
+   * @returns {*} The resolved instance
+   */
+  resolve(name, resolutionStack = new Set()) {
+    if (typeof name !== "string" || !name) {
+      throw new Error("Service name must be a non-empty string");
+    }
+
+    const registration = this.registry.get(name);
+
+    if (!registration) {
+      throw new Error(`Service "${name}" not registered`);
+    }
+
+    if (registration.type === "instance") {
+      return registration.instance;
+    }
+
+    if (resolutionStack.has(name)) {
+      throw new Error(
+        `Circular dependency detected: ${[...resolutionStack, name].join(
+          " -> "
+        )}`
+      );
+    }
+
+    if (registration.singleton && registration.instance !== null) {
+      return registration.instance;
+    }
+
+    resolutionStack.add(name);
+    const deps = (registration.dependencies || []).map((depName) =>
+      this.resolve(depName, resolutionStack)
+    );
+    resolutionStack.delete(name);
+
+    let instance;
+    if (registration.type === "class") {
+      instance = new registration.value(...deps);
+    } else {
+      instance = registration.value(...deps);
+    }
+
+    if (registration.singleton) {
+      registration.instance = instance;
+    }
+
+    return instance;
   }
 
   /**
@@ -87,7 +200,7 @@ class Container {
    */
   has(name) {
     // TODO: Implement has
-    throw new Error("Not implemented");
+    return this.registry.has(name);
   }
 
   /**
@@ -97,7 +210,7 @@ class Container {
    */
   unregister(name) {
     // TODO: Implement unregister
-    throw new Error("Not implemented");
+    return this.registry.delete(name);
   }
 
   /**
@@ -105,7 +218,7 @@ class Container {
    */
   clear() {
     // TODO: Implement clear
-    throw new Error("Not implemented");
+    this.registry.clear();
   }
 
   /**
@@ -114,7 +227,7 @@ class Container {
    */
   getRegistrations() {
     // TODO: Implement getRegistrations
-    throw new Error("Not implemented");
+    return Array.from(this.registry.keys());
   }
 }
 
@@ -130,9 +243,30 @@ function createChildContainer(parent) {
   // Create a new container that:
   // - First checks its own registry
   // - Falls back to parent for unregistered services
+  if (!(parent instanceof Container)) {
+    throw new Error("Parent must be a Container instance");
+  }
 
   const child = new Container();
   // Override resolve to check parent...
+  const originalResolve = child.resolve.bind(child);
+  child.resolve = function (name, resolutionStack = new Set()) {
+    if (child.has(name)) {
+      return originalResolve(name, resolutionStack);
+    }
+    return parent.resolve(name, resolutionStack);
+  };
+
+  child.has = function (name) {
+    return child.registry.has(name) || parent.has(name);
+  };
+
+  child.getRegistrations = function () {
+    return Array.from(
+      new Set([...child.registry.keys(), ...parent.getRegistrations()])
+    );
+  };
+
   return child;
 }
 
