@@ -17,6 +17,25 @@ class StateMachine {
     // this.currentState = config.initial;
     // this.context = config.context || {};
     // Step 3: Validate initial state exists in states
+
+    if (!config || typeof config !== "object") {
+      throw new Error("Config must be an object");
+    }
+    if (!config.initial || typeof config.initial !== "string") {
+      throw new Error('Config must have a valid "initial" state');
+    }
+    if (!config.states || typeof config.states !== "object") {
+      throw new Error('Config must have a "states" object');
+    }
+    if (!config.states[config.initial]) {
+      throw new Error(
+        `Initial state "${config.initial}" not defined in states`
+      );
+    }
+
+    this._config = config;
+    this._currentState = config.initial;
+    this._context = config.context ? { ...config.context } : {};
   }
 
   /**
@@ -25,7 +44,7 @@ class StateMachine {
    */
   get state() {
     // TODO: Return current state
-    throw new Error("Not implemented");
+    return this._currentState;
   }
 
   /**
@@ -55,7 +74,56 @@ class StateMachine {
 
     // Step 7: Return true
 
-    throw new Error("Not implemented");
+    const currentStateConfig = this._config.states[this._currentState];
+    if (!currentStateConfig || !currentStateConfig.on) {
+      return false;
+    }
+
+    const transitionConfig = currentStateConfig.on[event];
+    if (!transitionConfig) {
+      return false;
+    }
+
+    let target;
+    let guard;
+    let action;
+
+    if (typeof transitionConfig === "string") {
+      target = transitionConfig;
+    } else if (typeof transitionConfig === "object") {
+      target = transitionConfig.target;
+      guard = transitionConfig.guard;
+      action = transitionConfig.action;
+    } else {
+      return false;
+    }
+
+    if (!target || !this._config.states[target]) {
+      return false;
+    }
+
+    if (guard && typeof guard === "function") {
+      try {
+        if (!guard(this._context, payload)) {
+          return false;
+        }
+      } catch (err) {
+        console.error("Guard threw an error:", err);
+        return false;
+      }
+    }
+
+    this._currentState = target;
+
+    if (action && typeof action === "function") {
+      try {
+        action(this._context, payload);
+      } catch (err) {
+        console.error("Action threw an error:", err);
+      }
+    }
+
+    return true;
   }
 
   /**
@@ -69,7 +137,42 @@ class StateMachine {
     // Check if event exists for current state
     // Check guard if present
 
-    throw new Error("Not implemented");
+    const currentStateConfig = this._config.states[this._currentState];
+    if (!currentStateConfig || !currentStateConfig.on) {
+      return false;
+    }
+
+    const transitionConfig = currentStateConfig.on[event];
+    if (!transitionConfig) {
+      return false;
+    }
+
+    let target;
+    let guard;
+
+    if (typeof transitionConfig === "string") {
+      target = transitionConfig;
+    } else if (typeof transitionConfig === "object") {
+      target = transitionConfig.target;
+      guard = transitionConfig.guard;
+    } else {
+      return false;
+    }
+
+    if (!target || !this._config.states[target]) {
+      return false;
+    }
+
+    if (guard && typeof guard === "function") {
+      try {
+        return guard(this._context);
+      } catch (err) {
+        console.error("Guard threw an error:", err);
+        return false;
+      }
+    }
+
+    return true;
   }
 
   /**
@@ -81,7 +184,14 @@ class StateMachine {
 
     // Return array of event names from current state's 'on' config
 
-    throw new Error("Not implemented");
+    const currentStateConfig = this._config.states[this._currentState];
+    if (!currentStateConfig || !currentStateConfig.on) {
+      return [];
+    }
+
+    return Object.keys(currentStateConfig.on).filter((event) =>
+      this.can(event)
+    );
   }
 
   /**
@@ -90,7 +200,7 @@ class StateMachine {
    */
   getContext() {
     // TODO: Return context
-    throw new Error("Not implemented");
+    return { ...this._context };
   }
 
   /**
@@ -101,6 +211,13 @@ class StateMachine {
     // TODO: Implement updateContext
     // If updater is function: this.context = updater(this.context)
     // If updater is object: merge with existing context
+    if (typeof updater === "function") {
+      this._context = updater(this._context);
+    } else if (typeof updater === "object" && updater !== null) {
+      this._context = { ...this._context, ...updater };
+    } else {
+      throw new Error("Updater must be an object or function");
+    }
   }
 
   /**
@@ -109,7 +226,12 @@ class StateMachine {
    */
   isFinal() {
     // TODO: Check if current state has no transitions
-    throw new Error("Not implemented");
+    const currentStateConfig = this._config.states[this._currentState];
+    return (
+      !currentStateConfig ||
+      !currentStateConfig.on ||
+      Object.keys(currentStateConfig.on).length === 0
+    );
   }
 
   /**
@@ -119,6 +241,13 @@ class StateMachine {
   reset(newContext) {
     // TODO: Reset to initial state
     // Optionally reset context
+    this._currentState = this._config.initial;
+    if (newContext !== undefined) {
+      this._context =
+        newContext && typeof newContext === "object" ? { ...newContext } : {};
+    } else {
+      this._context = this._config.context ? { ...this._config.context } : {};
+    }
   }
 }
 
@@ -134,7 +263,23 @@ function createMachine(config) {
   // Return a function that creates new StateMachine instances
   // with the given config
 
-  return () => new StateMachine(config);
+  if (!config || typeof config !== "object") {
+    throw new Error("Config must be an object");
+  }
+  if (!config.initial || typeof config.initial !== "string") {
+    throw new Error('Config must have a valid "initial" state');
+  }
+  if (!config.states || typeof config.states !== "object") {
+    throw new Error('Config must have a "states" object');
+  }
+
+  return function (initialContext) {
+    const fullConfig = {
+      ...config,
+      context: initialContext || config.context,
+    };
+    return new StateMachine(fullConfig);
+  };
 }
 
 module.exports = { StateMachine, createMachine };
