@@ -11,22 +11,12 @@
  * @returns {Function} Decorated function
  */
 function withLogging(fn) {
-  // TODO: Implement withLogging
-
-  // Step 1: Return a new function that wraps fn
-
-  // Step 2: Log the function name and arguments
-
-  // Step 3: Call the original function
-
-  // Step 4: Log the return value
-
-  // Step 5: Return the result
-
-  // Note: Preserve 'this' context using apply/call
-
-  // Broken: throws error
-  throw new Error("Not implemented");
+  return function (...args) {
+    log(`Calling ${fn.name} with args: ${JSON.stringify(args)}`);
+    const result = fn.apply(this, args);
+    log(`${fn.name} returned: ${JSON.stringify(result)}`);
+    return result;
+  };
 }
 
 /**
@@ -38,19 +28,13 @@ function withLogging(fn) {
  * @returns {Function} Decorated function
  */
 function withTiming(fn) {
-  // TODO: Implement withTiming
-
-  // Step 1: Return a new function
-
-  // Step 2: Record start time (performance.now() or Date.now())
-
-  // Step 3: Call original function
-
-  // Step 4: Calculate and log duration
-
-  // Step 5: Return result
-
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    const start = Date.now();
+    const result = fn.apply(this, args);
+    const duration = Date.now() - start;
+    log(`${fn.name} took ${duration}ms`);
+    return result;
+  };
 }
 
 /**
@@ -63,20 +47,17 @@ function withTiming(fn) {
  * @returns {Function} Decorated function
  */
 function withRetry(fn, maxRetries = 3) {
-  // TODO: Implement withRetry
-
-  // Step 1: Return a new function
-
-  // Step 2: Track attempt count
-
-  // Step 3: Loop up to maxRetries:
-  //   - Try to call fn
-  //   - On success, return result
-  //   - On failure, increment attempts and continue
-
-  // Step 4: If all retries fail, throw the last error
-
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    let lastError;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        return fn.apply(this, args);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
+  };
 }
 
 /**
@@ -88,11 +69,17 @@ function withRetry(fn, maxRetries = 3) {
  * @returns {Function} Decorated function with cache
  */
 function withMemoize(fn) {
-  // TODO: Implement withMemoize
+  const cache = new Map();
 
-  // Similar to memoization assignment but as a decorator
-
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    const key = JSON.stringify(args);
+    if (cache.has(key)) {
+      return cache.get(key);
+    }
+    const result = fn.apply(this, args);
+    cache.set(key, result);
+    return result;
+  };
 }
 
 /**
@@ -105,17 +92,12 @@ function withMemoize(fn) {
  * @returns {Function} Decorated function
  */
 function withValidation(fn, validator) {
-  // TODO: Implement withValidation
-
-  // Step 1: Return a new function
-
-  // Step 2: Call validator with arguments
-
-  // Step 3: If validation fails, throw error
-
-  // Step 4: If passes, call original function
-
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    if (!validator(...args)) {
+      throw new Error("Validation failed");
+    }
+    return fn.apply(this, args);
+  };
 }
 
 /**
@@ -128,18 +110,19 @@ function withValidation(fn, validator) {
  * @returns {Object} Object with cached method
  */
 function withCache(obj, methodName) {
-  // TODO: Implement withCache
+  const original = obj[methodName];
+  const cache = new Map();
 
-  // Step 1: Get the original method
+  obj[methodName] = function (...args) {
+    const key = JSON.stringify(args);
+    if (cache.has(key)) {
+      return cache.get(key);
+    }
+    const result = original.apply(this, args);
+    cache.set(key, result);
+    return result;
+  };
 
-  // Step 2: Create a cache (Map)
-
-  // Step 3: Replace the method with a caching wrapper
-
-  // Step 4: Return the object
-
-  // Broken: deletes the method instead of caching it
-  delete obj[methodName];
   return obj;
 }
 
@@ -153,14 +136,8 @@ function withCache(obj, methodName) {
  * @returns {Function} Composed decorator
  */
 function compose(...decorators) {
-  // TODO: Implement compose
-
-  // Return a function that takes fn and applies all decorators
-
-  // Example: compose(a, b, c)(fn) = a(b(c(fn)))
-
   return (fn) => {
-    throw new Error("Not implemented");
+    return decorators.reduceRight((acc, decorator) => decorator(acc), fn);
   };
 }
 
@@ -173,12 +150,8 @@ function compose(...decorators) {
  * @returns {Function} Piped decorator
  */
 function pipe(...decorators) {
-  // TODO: Implement pipe
-
-  // Same as compose but left-to-right
-
   return (fn) => {
-    throw new Error("Not implemented");
+    return decorators.reduce((acc, decorator) => decorator(acc), fn);
   };
 }
 
