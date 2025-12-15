@@ -6,7 +6,7 @@
 class Pipeline {
   constructor() {
     // TODO: Initialize middleware array
-    // this.middleware = [];
+    this.middleware = [];
   }
 
   /**
@@ -23,7 +23,11 @@ class Pipeline {
 
     // Step 3: Return this for chaining
 
-    return null; // Broken: should return this
+    if (typeof fn !== "function") {
+      throw new TypeError("Middleware must be a function");
+    }
+    this.middleware.push(fn);
+    return this;
   }
 
   /**
@@ -46,7 +50,33 @@ class Pipeline {
     // Step 3: Return promise for async support
 
     // Broken: rejects instead of resolving
-    return Promise.reject(new Error("Not implemented"));
+    const middleware = this.middleware;
+
+    function dispatch(index) {
+      if (index >= middleware.length) {
+        return Promise.resolve();
+      }
+
+      const fn = middleware[index];
+
+      let called = false;
+      const next = () => {
+        if (called) {
+          return Promise.reject(new Error("next() called multiple times"));
+        }
+        called = true;
+        return dispatch(index + 1);
+      };
+
+      try {
+        const result = fn(context, next);
+        return Promise.resolve(result);
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    }
+
+    return dispatch(0);
   }
 
   /**
@@ -80,6 +110,12 @@ function compose(middleware) {
   // - Creates dispatch(index) that calls middleware[index]
   // - Returns dispatch(0)
 
+  middleware.forEach((fn) => {
+    if (typeof fn !== "function") {
+      throw new TypeError("Middleware must be composed of functions");
+    }
+  });
+
   return function (context) {
     function dispatch(index) {
       // TODO: Implement dispatch
@@ -91,7 +127,28 @@ function compose(middleware) {
       // Step 5: Return as promise
 
       // Broken: rejects instead of resolving
-      return Promise.reject(new Error("Not implemented"));
+      if (index >= middleware.length) {
+        return Promise.resolve();
+      }
+
+      const fn = middleware[index];
+
+      // Prevent multiple calls to next()
+      let called = false;
+      const next = () => {
+        if (called) {
+          return Promise.reject(new Error("next() called multiple times"));
+        }
+        called = true;
+        return dispatch(index + 1);
+      };
+
+      try {
+        const result = fn(context, next);
+        return Promise.resolve(result);
+      } catch (err) {
+        return Promise.reject(err);
+      }
     }
 
     return dispatch(0);
@@ -112,9 +169,16 @@ function when(condition, middleware) {
   // - Checks condition(ctx)
   // - If true, runs middleware
   // - If false, just calls next()
+  if (typeof condition !== "function" || typeof middleware !== "function") {
+    throw new TypeError("condition and middleware must be functions");
+  }
 
   return (ctx, next) => {
-    throw new Error("Not implemented");
+    if (condition(ctx)) {
+      return Promise.resolve(middleware(ctx, next));
+    } else {
+      return next();
+    }
   };
 }
 
@@ -130,9 +194,21 @@ function errorMiddleware(errorHandler) {
   // Return middleware that:
   // - Wraps next() in try/catch
   // - Calls errorHandler if error thrown
+  if (typeof errorHandler !== "function") {
+    throw new TypeError("Error handler must be a function");
+  }
 
   return async (ctx, next) => {
-    throw new Error("Not implemented");
+    try {
+      await next();
+    } catch (err) {
+      try {
+        const result = errorHandler(err, ctx);
+        await Promise.resolve(result);
+      } catch (handlerErr) {
+        throw handlerErr;
+      }
+    }
   };
 }
 
