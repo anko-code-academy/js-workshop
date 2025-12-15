@@ -26,13 +26,21 @@ function createValidatingProxy(target, validators) {
       // Set property if passes
 
       // Broken: doesn't set at all (fails all tests)
+      const validator = validators[prop];
+      if (validator) {
+        if (!validator(value)) {
+          throw new Error(`Validation failed for property "${prop}"`);
+        }
+      }
+      // No validator means no restriction – allow the set
+      obj[prop] = value;
       return true;
     },
 
-    get(obj, prop) {
+    get(obj, prop, receiver) {
       // TODO: Implement get trap
       // Broken: returns wrong value
-      return "NOT_IMPLEMENTED";
+      return Reflect.get(obj, prop, receiver);
     },
   });
 }
@@ -48,24 +56,31 @@ function createLoggingProxy(target, logger) {
   // TODO: Implement logging proxy
 
   return new Proxy(target, {
-    get(obj, prop) {
+    get(obj, prop, receiver) {
       // TODO: Log 'get' and return value
-      throw new Error("Not implemented");
+      const value = Reflect.get(obj, prop, receiver);
+      logger("get", prop, value);
+      return value;
     },
 
-    set(obj, prop, value) {
+    set(obj, prop, value, receiver) {
       // TODO: Log 'set' and set value
-      throw new Error("Not implemented");
+      logger("set", prop, value);
+      return Reflect.set(obj, prop, value, receiver);
     },
 
     deleteProperty(obj, prop) {
       // TODO: Log 'delete' and delete property
-      throw new Error("Not implemented");
+      const value = obj[prop];
+      logger("delete", prop, value);
+      return Reflect.deleteProperty(obj, prop);
     },
 
     has(obj, prop) {
       // TODO: Log 'has' and return result
-      throw new Error("Not implemented");
+      const result = prop in obj;
+      logger("has", prop, result);
+      return result;
     },
   });
 }
@@ -81,10 +96,10 @@ function createCachingProxy(target, methodNames) {
   // TODO: Implement caching proxy
 
   // Create cache storage
-  // const cache = new Map();
+  const cache = new Map();
 
   return new Proxy(target, {
-    get(obj, prop) {
+    get(obj, prop, receiver) {
       // TODO: Implement get trap
 
       // If prop is in methodNames and is a function:
@@ -95,7 +110,24 @@ function createCachingProxy(target, methodNames) {
 
       // Otherwise, return property normally
 
-      throw new Error("Not implemented");
+      const value = Reflect.get(obj, prop, receiver);
+
+      // If the property is one of the methods we want to cache and it's a function
+      if (methodNames.includes(prop) && typeof value === "function") {
+        return function (...args) {
+          const cacheKey = `${prop}|${JSON.stringify(args)}`;
+
+          if (cache.has(cacheKey)) {
+            return cache.get(cacheKey);
+          }
+
+          const result = value.apply(this === receiver ? obj : this, args);
+          cache.set(cacheKey, result);
+          return result;
+        };
+      }
+
+      return value;
     },
   });
 }
@@ -115,24 +147,33 @@ function createAccessProxy(target, permissions) {
   const { readable = [], writable = [] } = permissions;
 
   return new Proxy(target, {
-    get(obj, prop) {
+    get(obj, prop, receiver) {
       // TODO: Check if prop is in readable
       // Throw if not allowed
       // Broken: returns wrong value
-      return "NOT_IMPLEMENTED";
+      if (!readable.includes(prop)) {
+        throw new Error(`Access denied: cannot read property "${prop}"`);
+      }
+      return Reflect.get(obj, prop, receiver);
     },
 
-    set(obj, prop, value) {
+    set(obj, prop, value, receiver) {
       // TODO: Check if prop is in writable
       // Throw if not allowed
       // Broken: doesn't actually set
-      return true;
+      if (!writable.includes(prop)) {
+        throw new Error(`Access denied: property "${prop}" is read-only`);
+      }
+      return Reflect.set(obj, prop, value, receiver);
     },
 
     deleteProperty(obj, prop) {
       // TODO: Only allow if in writable
       // Broken: doesn't delete
-      return true;
+      if (!writable.includes(prop)) {
+        throw new Error(`Access denied: cannot delete property "${prop}"`);
+      }
+      return Reflect.deleteProperty(obj, prop);
     },
   });
 }
@@ -152,18 +193,22 @@ function createLazyProxy(loader) {
   return new Proxy(
     {},
     {
-      get(obj, prop) {
+      get(_, prop, receiver) {
         // TODO: Load instance on first access
         // if (!loaded) { instance = loader(); loaded = true; }
         // return instance[prop]
-        throw new Error("Not implemented");
+        if (!loaded) {
+          instance = loader();
+          loaded = true;
+        }
+        return Reflect.get(instance, prop, receiver);
       },
 
-      set(obj, prop, value) {
+      set(_, prop, value, receiver) {
         // TODO: Load instance if needed, then set
         throw new Error("Not implemented");
       },
-    },
+    }
   );
 }
 
@@ -178,14 +223,26 @@ function createObservableProxy(target, onChange) {
   // TODO: Implement observable proxy
 
   return new Proxy(target, {
-    set(obj, prop, value) {
+    set(obj, prop, value, receiver) {
       // TODO: Call onChange(prop, value, oldValue) on change
-      throw new Error("Not implemented");
+      const oldValue = obj[prop];
+      if (value !== oldValue) {
+        const result = Reflect.set(obj, prop, value, receiver);
+        onChange(prop, value, oldValue);
+        return result;
+      }
+      return true;
     },
 
     deleteProperty(obj, prop) {
       // TODO: Call onChange on delete
-      throw new Error("Not implemented");
+      if (prop in obj) {
+        const oldValue = obj[prop];
+        const result = Reflect.deleteProperty(obj, prop);
+        onChange(prop, undefined, oldValue);
+        return result;
+      }
+      return true;
     },
   });
 }
