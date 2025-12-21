@@ -12,6 +12,8 @@ class CommandManager {
     // TODO: Initialize stacks
     // this.undoStack = [];
     // this.redoStack = [];
+    this.undoStack = [];
+    this.redoStack = [];
   }
 
   /**
@@ -23,6 +25,9 @@ class CommandManager {
     // Step 1: Call command.execute()
     // Step 2: Push to undo stack
     // Step 3: Clear redo stack (new action invalidates redo history)
+    command.execute();
+    this.undoStack.push(command);
+    this.redoStack = [];
   }
 
   /**
@@ -42,7 +47,12 @@ class CommandManager {
 
     // Step 5: Return true
 
-    throw new Error("Not implemented");
+    if (!this.canUndo()) return false;
+    const command = this.undoStack.pop();
+    command.undo();
+    this.redoStack.push(command);
+    return true;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -62,7 +72,12 @@ class CommandManager {
 
     // Step 5: Return true
 
-    throw new Error("Not implemented");
+    if (!this.canRedo()) return false;
+    const command = this.redoStack.pop();
+    command.execute();
+    this.undoStack.push(command);
+    return true;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -71,7 +86,8 @@ class CommandManager {
    */
   canUndo() {
     // TODO: Return whether undo stack has items
-    throw new Error("Not implemented");
+    return this.undoStack.length > 0;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -80,7 +96,8 @@ class CommandManager {
    */
   canRedo() {
     // TODO: Return whether redo stack has items
-    throw new Error("Not implemented");
+    return this.redoStack.length > 0;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -89,7 +106,8 @@ class CommandManager {
    */
   get history() {
     // TODO: Return copy of undo stack
-    throw new Error("Not implemented");
+    return [...this.undoStack];
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -97,6 +115,8 @@ class CommandManager {
    */
   clear() {
     // TODO: Clear both stacks
+    this.undoStack = [];
+    this.redoStack = [];
   }
 }
 
@@ -109,14 +129,18 @@ class AddCommand {
     // this.calculator = calculator;
     // this.value = value;
     this.description = `Add ${value}`;
+    this.calculator = calculator;
+    this.value = value;
   }
 
   execute() {
     // TODO: Add value to calculator.value
+    this.calculator.value += this.value;
   }
 
   undo() {
     // TODO: Subtract value from calculator.value
+    this.calculator.value -= this.value;
   }
 }
 
@@ -127,14 +151,18 @@ class SubtractCommand {
   constructor(calculator, value) {
     // TODO: Store calculator and value
     this.description = `Subtract ${value}`;
+    this.calculator = calculator;
+    this.value = value;
   }
 
   execute() {
     // TODO: Subtract value from calculator.value
+    this.calculator.value -= this.value;
   }
 
   undo() {
     // TODO: Add value to calculator.value
+    this.calculator.value += this.value;
   }
 }
 
@@ -144,16 +172,22 @@ class SubtractCommand {
 class MultiplyCommand {
   constructor(calculator, value) {
     // TODO: Store calculator, value, and previous value for undo
+    this.calculator = calculator;
+    this.value = value;
+    this.prev = null;
     this.description = `Multiply by ${value}`;
   }
 
   execute() {
     // TODO: Multiply calculator.value by value
     // Save previous value for undo
+    this.prev = this.calculator.value;
+    this.calculator.value *= this.value;
   }
 
   undo() {
     // TODO: Restore previous value
+    this.calculator.value = this.prev;
   }
 }
 
@@ -163,16 +197,22 @@ class MultiplyCommand {
 class DivideCommand {
   constructor(calculator, value) {
     // TODO: Store calculator, value, and previous value for undo
+    this.calculator = calculator;
+    this.value = value;
+    this.prev = null;
     this.description = `Divide by ${value}`;
   }
 
   execute() {
     // TODO: Divide calculator.value by value
     // Save previous value for undo
+    this.prev = this.calculator.value;
+    this.calculator.value /= this.value;
   }
 
   undo() {
     // TODO: Restore previous value
+    this.calculator.value = this.prev;
   }
 }
 
@@ -185,7 +225,8 @@ class MacroCommand {
   constructor(commands = []) {
     // TODO: Store commands array
     // this.commands = commands;
-    this.description = "Macro";
+    this.commands = commands;
+    this.description = 'Macro';
   }
 
   /**
@@ -194,14 +235,17 @@ class MacroCommand {
    */
   add(command) {
     // TODO: Add command to array
+    this.commands.push(command);
   }
 
   execute() {
     // TODO: Execute all commands in order
+    this.commands.forEach(c => c.execute());
   }
 
   undo() {
     // TODO: Undo all commands in reverse order
+    [...this.commands].reverse().forEach(c => c.undo());
   }
 }
 
@@ -214,14 +258,20 @@ class SetValueCommand {
   constructor(calculator, value) {
     // TODO: Store calculator, new value, and previous value
     this.description = `Set to ${value}`;
+    this.calculator = calculator;
+    this.value = value;
+    this.prev = null;
   }
 
   execute() {
     // TODO: Save previous, set new value
+    this.prev = this.calculator.value;
+    this.calculator.value = this.value;
   }
 
   undo() {
     // TODO: Restore previous value
+    this.calculator.value = this.prev;
   }
 }
 
