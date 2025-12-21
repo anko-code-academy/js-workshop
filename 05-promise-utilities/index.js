@@ -13,8 +13,14 @@ function promiseAll(promises) {
   // Step 1: Convert iterable to array
   // const promiseArray = Array.from(promises);
 
+  const promiseArray = Array.from(promises);
+
   // Step 2: Handle empty array case
   // Return Promise.resolve([]) for empty input
+
+  if (promiseArray.length === 0) {
+    return Promise.resolve([]);
+  }
 
   // Step 3: Create a new Promise
   // return new Promise((resolve, reject) => {
@@ -31,7 +37,24 @@ function promiseAll(promises) {
 
   // });
 
-  return Promise.reject(new Error("Not implemented")); // Broken: Replace with your implementation
+  return new Promise((resolve, reject) => {
+    const result = new Array(promiseArray.length);
+    let completed = 0;
+
+    promiseArray.forEach((p, i) => {
+      Promise.resolve(p)
+        .then(value => {
+          result[i] = value;
+          completed++;
+          if (completed === promiseArray.length) {
+            resolve(result);
+          }
+        })
+        .catch(err => reject(err));
+    });
+  });
+
+  //return Promise.reject(new Error("Not implemented")); // Broken: Replace with your implementation
 }
 
 /**
@@ -47,15 +70,27 @@ function promiseRace(promises) {
 
   // Step 1: Convert iterable to array
 
+  const promiseArray = Array.from(promises);
+
   // Step 2: Handle empty array (return pending promise)
   // For empty array, return a promise that never settles
+
+  if (promiseArray.length === 0) {
+    return new Promise(() => { });
+  }
 
   // Step 3: Create a new Promise
   // The first promise to settle wins
 
   // Step 4: For each promise, attach then/catch that resolves/rejects the race
 
-  return new Promise(() => {}); // Replace with your implementation
+  return new Promise((resolve, reject) => {
+    promiseArray.forEach((p) => {
+      Promise.resolve(p).then(resolve).catch(reject);
+    });
+  });
+
+  //return new Promise(() => {}); // Replace with your implementation
 }
 
 /**
@@ -72,7 +107,13 @@ function promiseAllSettled(promises) {
 
   // Step 1: Convert iterable to array
 
+  const promiseArray = Array.from(promises);
+
   // Step 2: Handle empty array case
+
+  if (promiseArray.length === 0) {
+    return Promise.resolve([]);
+  }
 
   // Step 3: Create a new Promise
 
@@ -85,7 +126,28 @@ function promiseAllSettled(promises) {
   // - Never reject the outer promise
   // - Resolve when all have settled
 
-  return Promise.reject(new Error("Not implemented")); // Broken: Replace with your implementation
+  return new Promise((resolve) => {
+    const result = Array(promiseArray.length);
+    let completed = 0;
+
+    promiseArray.forEach((p, i) => {
+      Promise.resolve(p)
+        .then(value => {
+          result[i] = { status: 'fulfilled', value };
+        })
+        .catch(err => {
+          result[i] = { status: 'rejected', reason: err };
+        })
+        .finally(() => {
+          completed++;
+          if (completed === promiseArray.length) {
+            resolve(result);
+          }
+        });
+    })
+  });
+
+  //return Promise.reject(new Error("Not implemented")); // Broken: Replace with your implementation
 }
 
 /**
@@ -102,7 +164,13 @@ function promiseAny(promises) {
 
   // Step 1: Convert iterable to array
 
+  const promiseArray = Array.from(promises);
+
   // Step 2: Handle empty array (reject with AggregateError)
+
+  if (promiseArray.length === 0) {
+    return Promise.reject(new AggregateError([], 'Empty promises array'));
+  }
 
   // Step 3: Create a new Promise
 
@@ -118,7 +186,24 @@ function promiseAny(promises) {
   // Note: AggregateError is created like:
   // new AggregateError(errorsArray, 'All promises were rejected')
 
-  return Promise.reject(new AggregateError([], "No promises")); // Replace
+  return new Promise((resolve, reject) => {
+    const errors = [];
+    let rejectedCount = 0;
+
+    promiseArray.forEach((p, i) => {
+      Promise.resolve(p)
+      .then(resolve)
+      .catch(err => {
+        rejectedCount++;
+        errors[i] = err;
+        if (rejectedCount === promiseArray.length) {
+          reject(new AggregateError(errors, 'All promises were rejected'));
+        }
+      });
+    });
+  });
+
+  //return Promise.reject(new AggregateError([], "No promises")); // Replace
 }
 
 module.exports = { promiseAll, promiseRace, promiseAllSettled, promiseAny };
