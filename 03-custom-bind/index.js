@@ -16,6 +16,10 @@ function customBind(fn, context, ...boundArgs) {
   // Step 1: Validate that fn is a function
   // Throw TypeError if not
 
+  if (typeof fn !== 'function') {
+    throw new TypeError('First argument must be function');
+  }
+
   // Step 2: Create the bound function
   // It should:
   //   - Combine boundArgs with any new arguments
@@ -27,13 +31,30 @@ function customBind(fn, context, ...boundArgs) {
   //   - `this` should be a new instance, not the bound context
   //   - The prototype chain should be preserved
 
+  const boundFunction = function (...args) {
+
+    const isNew = this instanceof boundFunction;
+    const finalThis = isNew ? this : context;
+
+    const result = fn.apply(finalThis, [...boundArgs, ...args]);
+
+    return result;
+  }
+
   // Step 4: Preserve the prototype for constructor usage
   // boundFunction.prototype = Object.create(fn.prototype)
 
+  if (fn.prototype) {
+    boundFunction.prototype = Object.create(fn.prototype);
+    boundFunction.prototype.constructor = boundFunction;
+  }
+
   // Step 5: Return the bound function
 
+  return boundFunction;
+
   // Return placeholder that doesn't work
-  throw new Error("Not implemented");
+  //throw new Error("Not implemented");
 }
 
 /**
