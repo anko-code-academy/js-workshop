@@ -13,17 +13,30 @@ function debounce(fn, delay) {
 
   // Step 1: Create a variable to store the timeout ID
 
+  let timeoutId;
+
   // Step 2: Create the debounced function that:
   //   - Clears any existing timeout
   //   - Sets a new timeout to call fn after delay
   //   - Preserves `this` context and arguments
 
+  const debounced = function (...args) {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => fn.apply(this, args), delay);
+  };
+
   // Step 3: Add a cancel() method to clear pending timeout
+  debounced.cancel = () => {
+    clearTimeout(timeoutId);
+    timeoutId = null;
+  };
 
   // Step 4: Return the debounced function
 
+  return debounced;
+
   // Return a placeholder that doesn't work
-  throw new Error("Not implemented");
+  //throw new Error("Not implemented");
 }
 
 /**
@@ -43,17 +56,34 @@ function throttle(fn, limit) {
   //   - Whether we're currently in a throttle period
   //   - The timeout ID for cleanup
 
+  let lastCall = 0;
+
   // Step 2: Create the throttled function that:
   //   - If not throttling, execute fn immediately and start throttle period
   //   - If throttling, ignore the call
   //   - Preserves `this` context and arguments
 
+  const throttled = function (...args) {
+    const now = new Date();
+
+    if (now - lastCall >= limit) {
+      lastCall = now;
+      fn.apply(this, args);
+    }
+  };
+
   // Step 3: Add a cancel() method to reset throttle state
+
+  throttled.cancel = () => {
+    lastCall = 0;
+  }
 
   // Step 4: Return the throttled function
 
+  return throttled;
+
   // Return a placeholder that doesn't work
-  throw new Error("Not implemented");
-}
+  //throw new Error("Not implemented");
+};
 
 module.exports = { debounce, throttle };
