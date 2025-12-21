@@ -28,7 +28,20 @@ async function retry(fn, options = {}) {
   //   onRetry = () => {}
   // } = options;
 
+  const {
+    maxRetries = 3,
+    initialDelay = 1000,
+    maxDelay = 30000,
+    backoff = 'exponential',
+    jitter = false,
+    retryIf = () => true,
+    onRetry = () => { }
+  } = options;
+
   // Step 2: Initialize attempt counter and last error
+
+  let attempt = 0;
+  let lastError;
 
   // Step 3: Loop up to maxRetries + 1 (initial attempt + retries)
 
@@ -46,7 +59,29 @@ async function retry(fn, options = {}) {
 
   // Step 6: If all retries exhausted, throw last error
 
-  throw new Error("Not implemented"); // Replace with your implementation
+  while (attempt < maxRetries + 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      attempt++;
+
+      if (attempt > maxRetries|| !retryIf(err)) {
+        throw err;
+      }
+
+      onRetry(err, attempt);
+
+      let delay = calculateDelay(backoff, attempt, initialDelay);
+      if (delay > maxDelay) delay = maxDelay;
+      if (jitter) delay = applyJitter(delay);
+
+      await sleep(delay);
+    }
+  }
+
+  throw lastError;
+  //throw new Error("Not implemented"); // Replace with your implementation
 }
 
 /**
@@ -64,7 +99,12 @@ function calculateDelay(strategy, attempt, initialDelay) {
   // Linear: delay = initialDelay * attempt
   // Exponential: delay = initialDelay * 2^(attempt-1)
 
-  throw new Error("Not implemented");
+  switch (strategy) {
+    case 'fixed': return initialDelay;
+    case 'linear': return initialDelay * attempt;
+    case 'exponential': return initialDelay * Math.pow(2, attempt - 1);
+  }
+  //throw new Error("Not implemented");
 }
 
 /**
@@ -76,8 +116,8 @@ function calculateDelay(strategy, attempt, initialDelay) {
 function applyJitter(delay) {
   // TODO: Add 0-25% random jitter
   // return delay * (1 + Math.random() * 0.25);
-
-  throw new Error("Not implemented");
+  return delay * (1 + Math.random() * 0.25);
+  //throw new Error("Not implemented");
 }
 
 /**
