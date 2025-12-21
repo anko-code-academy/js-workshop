@@ -7,6 +7,7 @@ class Pipeline {
   constructor() {
     // TODO: Initialize middleware array
     // this.middleware = [];
+    this.middleware = [];
   }
 
   /**
@@ -23,7 +24,12 @@ class Pipeline {
 
     // Step 3: Return this for chaining
 
-    return null; // Broken: should return this
+    if (typeof fn !== 'function') {
+      throw new TypeError('Middleware must be a function');
+    }
+    this.middleware.push(fn);
+    return this;
+    //return null; // Broken: should return this
   }
 
   /**
@@ -45,8 +51,24 @@ class Pipeline {
 
     // Step 3: Return promise for async support
 
+    const middleware = this.middleware;
+
+    function dispatch(index) {
+      const fn = middleware[index];
+      if (!fn) return Promise.resolve();
+
+      try {
+        return Promise.resolve(
+          fn(context, () => dispatch(index + 1))
+        );
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    }
+
+    return dispatch(0);
     // Broken: rejects instead of resolving
-    return Promise.reject(new Error("Not implemented"));
+    //return Promise.reject(new Error("Not implemented"));
   }
 
   /**
@@ -58,7 +80,33 @@ class Pipeline {
 
     // Return a function that takes context and runs the pipeline
 
-    return (context) => this.run(context);
+    if (!Array.isArray(middleware)) {
+      throw new TypeError('Middleware must be an array');
+    }
+
+    for (const fn of middleware) {
+      if (typeof fn !== 'function') {
+        throw new TypeError('Middleware must be a functions');
+      }
+    }
+
+    return function (context) {
+      function dispatch(index) {
+        const fn = middleware[index];
+        if (!fn) return Promise.resolve();
+
+        try {
+          return Promise.resolve(
+            fn(context, () => dispatch(index + 1))
+          );
+        } catch (err) {
+          return Promise.reject(err);
+        }
+      }
+
+      return dispatch(0);
+    };
+    //return (context) => this.run(context);
   }
 }
 
@@ -90,8 +138,18 @@ function compose(middleware) {
       // Step 4: Call middleware with (context, next)
       // Step 5: Return as promise
 
+      const fn = middleware[index];
+      if (!fn) return Promise.resolve();
+
+      try {
+        return Promise.resolve(
+          fn(context, () => dispatch(index + 1))
+        );
+      } catch (err) {
+        return Promise.reject(err);
+      }
       // Broken: rejects instead of resolving
-      return Promise.reject(new Error("Not implemented"));
+      //return Promise.reject(new Error("Not implemented"));
     }
 
     return dispatch(0);
@@ -113,9 +171,15 @@ function when(condition, middleware) {
   // - If true, runs middleware
   // - If false, just calls next()
 
-  return (ctx, next) => {
-    throw new Error("Not implemented");
+  return function (ctx, next) {
+    if (condition(ctx)) {
+      return middleware(ctx, next);
+    }
+    return next();
   };
+  // return (ctx, next) => {
+  //   throw new Error("Not implemented");
+  // };
 }
 
 /**
@@ -131,9 +195,16 @@ function errorMiddleware(errorHandler) {
   // - Wraps next() in try/catch
   // - Calls errorHandler if error thrown
 
-  return async (ctx, next) => {
-    throw new Error("Not implemented");
+  return async function (ctx, next) {
+    try {
+      await next();
+    } catch (err) {
+      errorHandler(err, ctx);
+    }
   };
+  // return async (ctx, next) => {
+  //   throw new Error("Not implemented");
+  // };
 }
 
 module.exports = {
