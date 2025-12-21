@@ -15,6 +15,12 @@ class QueryBuilder {
     // this.whereClauses = [];
     // this.orderByClauses = [];
     // this.limitCount = null;
+
+    this.selectCols = [];
+    this.fromTable = null;
+    this.whereClauses = [];
+    this.orderByClauses = [];
+    this.limitCount = null;
   }
 
   /**
@@ -24,7 +30,9 @@ class QueryBuilder {
    */
   select(...columns) {
     // TODO: Store columns
-    throw new Error("Not implemented");
+    this.selectCols = columns;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -34,7 +42,9 @@ class QueryBuilder {
    */
   from(table) {
     // TODO: Store table name
-    throw new Error("Not implemented");
+    this.fromTable = table;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -46,7 +56,9 @@ class QueryBuilder {
    */
   where(column, operator, value) {
     // TODO: Store where clause
-    throw new Error("Not implemented");
+    this.whereClauses.push(`${column} ${operator} ${value}`);
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -57,7 +69,9 @@ class QueryBuilder {
    */
   orderBy(column, direction = "ASC") {
     // TODO: Store order by clause
-    throw new Error("Not implemented");
+    this.orderByClauses.push(`${column} ${direction}`);
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -67,7 +81,9 @@ class QueryBuilder {
    */
   limit(count) {
     // TODO: Store limit
-    throw new Error("Not implemented");
+    this.limitCount = count;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -77,7 +93,26 @@ class QueryBuilder {
   build() {
     // TODO: Build and return query string
     // Format: SELECT cols FROM table WHERE clauses ORDER BY clause LIMIT n
-    throw new Error("Not implemented");
+    if (!this.fromTable || this.selectCols.length === 0) {
+      throw new Error('SELECT and FROM required');
+    }
+
+    let query = `SELECT ${this.selectCols.join(", ")} FROM ${this.fromTable}`;
+
+    if (this.whereClauses.length > 0) {
+      query += ' WHERE ' + this.whereClauses.join(' AND ');
+    }
+
+    if (this.orderByClauses.length > 0) {
+      query += ' ORDER BY ' + this.orderByClauses.join(', ');
+    }
+
+    if (this.limitCount != null) {
+      query += ' LIMIT ' + this.limitCount;
+    }
+
+    return query;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -86,7 +121,13 @@ class QueryBuilder {
    */
   reset() {
     // TODO: Reset all state
-    throw new Error("Not implemented");
+    this.selectCols = [];
+    this.fromTable = null;
+    this.whereClauses = [];
+    this.orderByClauses = [];
+    this.limitCount = null;
+    return this;
+    //throw new Error("Not implemented");
   }
 }
 
@@ -104,6 +145,13 @@ class HTMLBuilder {
     // this.attributes = {};
     // this.innerContent = '';
     // this.children = [];
+
+    this.tagName = 'div';
+    this.idAttr = null;
+    this.classes = [];
+    this.attributes = {};
+    this.innerContent = '';
+    this.children = [];
   }
 
   /**
@@ -113,7 +161,9 @@ class HTMLBuilder {
    */
   tag(name) {
     // TODO: Store tag name
-    throw new Error("Not implemented");
+    this.tagName = name;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -123,7 +173,9 @@ class HTMLBuilder {
    */
   id(id) {
     // TODO: Store id
-    throw new Error("Not implemented");
+    this.idAttr = id;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -133,7 +185,9 @@ class HTMLBuilder {
    */
   class(...classNames) {
     // TODO: Store classes
-    throw new Error("Not implemented");
+    this.classes.push(...classNames);
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -144,7 +198,9 @@ class HTMLBuilder {
    */
   attr(name, value) {
     // TODO: Store attribute
-    throw new Error("Not implemented");
+    this.attributes[name] = value;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -154,7 +210,9 @@ class HTMLBuilder {
    */
   content(content) {
     // TODO: Store content
-    throw new Error("Not implemented");
+    this.innerContent = content;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -164,7 +222,9 @@ class HTMLBuilder {
    */
   child(childHtml) {
     // TODO: Store child
-    throw new Error("Not implemented");
+    this.children.push(childHtml);
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -174,7 +234,16 @@ class HTMLBuilder {
   build() {
     // TODO: Build and return HTML string
     // Format: <tag id="..." class="..." attrs>content</tag>
-    throw new Error("Not implemented");
+    let attrs = '';
+    if (this.idAttr) attrs += ` id="${this.idAttr}"`;
+    if (this.classes.length) attrs += ` class="${this.classes.join(' ')}"`;
+    for (const [k, v] of Object.entries(this.attributes)) {
+      attrs += ` ${k}="${v}"`;
+    }
+
+    const childrenHtml = this.children.join('');
+    return `<${this.tagName}${attrs}>${this.innerContent}${childrenHtml}</${this.tagName}>`;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -183,7 +252,14 @@ class HTMLBuilder {
    */
   reset() {
     // TODO: Reset all state
-    throw new Error("Not implemented");
+    this.tagName = "div";
+    this.idAttr = null;
+    this.classes = [];
+    this.attributes = {};
+    this.innerContent = "";
+    this.children = [];
+    return this;
+    //throw new Error("Not implemented");
   }
 }
 
@@ -201,6 +277,12 @@ class ConfigBuilder {
     //   features: [],
     //   logLevel: 'info'
     // };
+    this.config = {
+      environment: 'development',
+      database: null,
+      features: [],
+      logLevel: 'info'
+    };
   }
 
   /**
@@ -210,7 +292,9 @@ class ConfigBuilder {
    */
   setEnvironment(env) {
     // TODO: Set environment
-    throw new Error("Not implemented");
+    this.config.environment = env;
+    return this;
+    // throw new Error("Not implemented");
   }
 
   /**
@@ -220,7 +304,9 @@ class ConfigBuilder {
    */
   setDatabase(dbConfig) {
     // TODO: Set database config
-    throw new Error("Not implemented");
+    this.config.database = dbConfig;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -230,7 +316,9 @@ class ConfigBuilder {
    */
   enableFeature(feature) {
     // TODO: Add feature to list
-    throw new Error("Not implemented");
+    if (!this.config.features.includes(feature)) this.config.features.push(feature);
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -240,7 +328,9 @@ class ConfigBuilder {
    */
   disableFeature(feature) {
     // TODO: Remove feature from list
-    throw new Error("Not implemented");
+    this.config.features = this.config.features.filter(f => f !== feature);
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -250,7 +340,9 @@ class ConfigBuilder {
    */
   setLogLevel(level) {
     // TODO: Set log level
-    throw new Error("Not implemented");
+    this.config.logLevel = level;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -259,7 +351,8 @@ class ConfigBuilder {
    */
   build() {
     // TODO: Return copy of config
-    throw new Error("Not implemented");
+    return JSON.parse(JSON.stringify(this.config));
+    //throw new Error("Not implemented");
   }
 }
 
@@ -269,8 +362,17 @@ class ConfigBuilder {
  * Builds HTTP request configurations.
  */
 class RequestBuilder {
-  constructor(baseUrl = "") {
+  constructor(baseUrl = '') {
     // TODO: Initialize state
+    this.baseUrl = baseUrl;
+    this.config = {
+      method : "GET",
+      path: "",
+      queryParams: {},
+      headers: {},
+      body: null
+    }
+
   }
 
   /**
@@ -279,7 +381,9 @@ class RequestBuilder {
    * @returns {RequestBuilder} this
    */
   method(method) {
-    throw new Error("Not implemented");
+    this.config.method = method;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -288,7 +392,9 @@ class RequestBuilder {
    * @returns {RequestBuilder} this
    */
   path(path) {
-    throw new Error("Not implemented");
+    this.config.path = path;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -298,7 +404,12 @@ class RequestBuilder {
    * @returns {RequestBuilder} this
    */
   query(key, value) {
-    throw new Error("Not implemented");
+    if (!this.config.queryParams[key]) {
+      this.config.queryParams[key] = [];
+    }
+    this.config.queryParams[key].push(value);
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -308,7 +419,9 @@ class RequestBuilder {
    * @returns {RequestBuilder} this
    */
   header(key, value) {
-    throw new Error("Not implemented");
+    this.config.headers[key] = value;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -317,7 +430,9 @@ class RequestBuilder {
    * @returns {RequestBuilder} this
    */
   body(body) {
-    throw new Error("Not implemented");
+    this.config.body = body;
+    return this;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -326,7 +441,27 @@ class RequestBuilder {
    */
   build() {
     // TODO: Return fetch-compatible config
-    throw new Error("Not implemented");
+    let url = this.baseUrl + this.config.path;
+
+    const queryParts = [];
+    for (const key in this.config.queryParams) {
+      const values = this.config.queryParams[key];
+      for (let i = 0; i < values.length; i++) {
+        queryParts.push(`${key}=${values[i]}`);
+      }
+    }
+
+    if (queryParts.length > 0) {
+      url += '?' + queryParts.join('&');
+    }
+
+    return {
+      url: url,
+      method: this.config.method,
+      headers: this.config.headers,
+      body: this.config.method === "GET" ? undefined : this.config.body,
+    };
+    //throw new Error("Not implemented");
   }
 }
 
