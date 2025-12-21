@@ -17,6 +17,17 @@ class StateMachine {
     // this.currentState = config.initial;
     // this.context = config.context || {};
     // Step 3: Validate initial state exists in states
+
+    if (!config || !config.initial || !config.states) {
+      throw new Error('Invalid config: must provide initial state and states');
+    }
+    if (!config.states[config.initial]) {
+      throw new Error(`Initial state "${config.initial}" is not defined in states`);
+    }
+
+    this.config = config;
+    this.currentState = config.initial;
+    this.context = config.context ? { ...config.context } : {};
   }
 
   /**
@@ -25,7 +36,8 @@ class StateMachine {
    */
   get state() {
     // TODO: Return current state
-    throw new Error("Not implemented");
+    return this.currentState;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -55,7 +67,27 @@ class StateMachine {
 
     // Step 7: Return true
 
-    throw new Error("Not implemented");
+    const stateDef = this.config.states[this.currentState];
+    if (!stateDef.on || !stateDef.on[event]) return false;
+
+    let transition = stateDef.on[event];
+    let target, guard, action;
+
+    if (typeof transition === 'string') {
+      target = transition;
+    } else if (typeof transition === 'object') {
+      target = transition.target;
+      guard = transition.guard;
+      action = transition.action;
+    }
+
+    if (guard && !guard(this.context, payload)) return false;
+
+    this.currentState = target;
+    if (action) action(this.context, payload);
+
+    return true;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -69,7 +101,15 @@ class StateMachine {
     // Check if event exists for current state
     // Check guard if present
 
-    throw new Error("Not implemented");
+    const stateDef = this.config.states[this.currentState];
+    if (!stateDef.on || !stateDef.on[event]) return false;
+
+    const transition = stateDef.on[event];
+    if (typeof transition === 'object' && transition.guard) {
+      return transition.guard(this.context);
+    }
+    return true;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -81,7 +121,9 @@ class StateMachine {
 
     // Return array of event names from current state's 'on' config
 
-    throw new Error("Not implemented");
+    const stateDef = this.config.states[this.currentState];
+    return stateDef.on ? Object.keys(stateDef.on) : [];
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -90,7 +132,8 @@ class StateMachine {
    */
   getContext() {
     // TODO: Return context
-    throw new Error("Not implemented");
+    return this.context;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -101,6 +144,11 @@ class StateMachine {
     // TODO: Implement updateContext
     // If updater is function: this.context = updater(this.context)
     // If updater is object: merge with existing context
+    if (typeof updater === 'function') {
+      this.context = updater(this.context);
+    } else if (typeof updater === 'object') {
+      this.context = { ...this.context, ...updater };
+    }
   }
 
   /**
@@ -109,7 +157,9 @@ class StateMachine {
    */
   isFinal() {
     // TODO: Check if current state has no transitions
-    throw new Error("Not implemented");
+    const stateDef = this.config.states[this.currentState];
+    return !stateDef.on || Object.keys(stateDef.on).length === 0;
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -119,6 +169,10 @@ class StateMachine {
   reset(newContext) {
     // TODO: Reset to initial state
     // Optionally reset context
+    this.currentState = this.config.initial;
+    if (newContext) {
+      this.context = { ...newContext };
+    }
   }
 }
 
