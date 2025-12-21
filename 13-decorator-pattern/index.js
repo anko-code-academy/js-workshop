@@ -26,7 +26,14 @@ function withLogging(fn) {
   // Note: Preserve 'this' context using apply/call
 
   // Broken: throws error
-  throw new Error("Not implemented");
+
+  return function (...args) {
+    log(`Calling ${fn.name || 'anonymous'} with ${JSON.stringify(args)}`);
+    const result = fn.apply(this, args);
+    log(`Returned ${JSON.stringify(result)}`);
+    return result;
+  };
+  //throw new Error("Not implemented");
 }
 
 /**
@@ -50,7 +57,17 @@ function withTiming(fn) {
 
   // Step 5: Return result
 
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    const startTime = Date.now();
+
+    const result = fn.apply(this, args);
+
+    const endTime = Date.now();
+
+    log(`Execution took ${endTime - startTime}ms`);
+    return result;
+  };
+  //return () => undefined; // Broken placeholder
 }
 
 /**
@@ -76,7 +93,22 @@ function withRetry(fn, maxRetries = 3) {
 
   // Step 4: If all retries fail, throw the last error
 
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    let attempt = 0;
+    let lastError;
+
+    while (attempt <= maxRetries) {
+      try {
+        return fn.apply(this, args);
+      } catch (err) {
+        lastError = err;
+        attempt++;
+      }
+    }
+
+    throw lastError;
+  };
+  //return () => undefined; // Broken placeholder
 }
 
 /**
@@ -92,7 +124,20 @@ function withMemoize(fn) {
 
   // Similar to memoization assignment but as a decorator
 
-  return () => undefined; // Broken placeholder
+  const cache = new Map();
+
+  return function (...args) {
+    const key = JSON.stringify(args);
+
+    if (cache.has(key)) {
+      return cache.get(key);
+    }
+
+    const result = fn.apply(this, args);
+    cache.set(key, result);
+    return result;
+  };
+  //return () => undefined; // Broken placeholder
 }
 
 /**
@@ -115,7 +160,13 @@ function withValidation(fn, validator) {
 
   // Step 4: If passes, call original function
 
-  return () => undefined; // Broken placeholder
+  return function (...args) {
+    if (!validator(...args)) {
+      throw new Error('Validation failed');
+    }
+    return fn.apply(this, args);
+  };
+  //return () => undefined; // Broken placeholder
 }
 
 /**
@@ -138,9 +189,25 @@ function withCache(obj, methodName) {
 
   // Step 4: Return the object
 
-  // Broken: deletes the method instead of caching it
-  delete obj[methodName];
+  const original = obj[methodName];
+  const cache = new Map();
+
+  obj[methodName] = function (...args) {
+    const key = JSON.stringify(args);
+
+    if (cache.has(key)) {
+      return cache.get(key);
+    }
+
+    const result = original.apply(this, args);
+    cache.set(key, result);
+    return result;
+  };
+
   return obj;
+  // Broken: deletes the method instead of caching it
+  //delete obj[methodName];
+  //return obj;
 }
 
 /**
@@ -159,9 +226,14 @@ function compose(...decorators) {
 
   // Example: compose(a, b, c)(fn) = a(b(c(fn)))
 
-  return (fn) => {
-    throw new Error("Not implemented");
+  return function (fn) {
+    return decorators.reduceRight((acc, decorator) => {
+      return decorator(acc);
+    }, fn);
   };
+  // return (fn) => {
+  //   throw new Error("Not implemented");
+  // };
 }
 
 /**
@@ -177,9 +249,14 @@ function pipe(...decorators) {
 
   // Same as compose but left-to-right
 
-  return (fn) => {
-    throw new Error("Not implemented");
+  return function (fn) {
+    return decorators.reduce((acc, decorator) => {
+      return decorator(acc);
+    }, fn);
   };
+  // return (fn) => {
+  //   throw new Error("Not implemented");
+  // };
 }
 
 // Storage for logs (used in tests)
