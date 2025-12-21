@@ -16,11 +16,17 @@ function memoize(fn, options = {}) {
   // Step 1: Extract options with defaults
   // const { maxSize, ttl, keyGenerator } = options;
 
+  const { maxSize, ttl, keyGenerator } = options;
+
   // Step 2: Create the cache (use Map for ordered keys)
   // const cache = new Map();
 
+  const cache = new Map();
+
   // Step 3: Create default key generator
   // Default: JSON.stringify(args) or args.join(',')
+
+  const genKey = keyGenerator || ((args) => JSON.stringify(args));
 
   // Step 4: Create the memoized function
   // - Generate cache key from arguments
@@ -28,6 +34,31 @@ function memoize(fn, options = {}) {
   // - If cached, return cached value
   // - If not cached, call fn and store result
   // - Handle maxSize eviction (remove oldest)
+
+  const memoized = function (...args) {
+    const key = genKey(args);
+
+    if (cache.has(key)) {
+      const entry = cache.get(key);
+      if (!ttl || (Date.now() - entry.time) < ttl) {
+        return entry.value;
+      }
+      else {
+        cache.delete(key);
+      }
+    }
+
+    const value = fn.apply(this, args);
+
+    cache.set(key, { value, time: Date.now() });
+
+    if (cache.size > maxSize) {
+      const firstKey = cache.keys().next().value;
+      cache.delete(firstKey);
+    }
+
+    return value;
+  }
 
   // Step 5: Add cache control methods
   // memoized.cache = {
@@ -37,20 +68,34 @@ function memoize(fn, options = {}) {
   //   get size() { return cache.size; }
   // };
 
+  Object.defineProperty(memoized, 'cache', {
+    value: {
+      clear: () => cache.clear(),
+      delete: (key) => cache.delete(key),
+      has: (key) => cache.has(key),
+      get size() {
+        return cache.size;
+      },
+    },
+    writable: false,
+    configurable: false,
+    enumerable: true,
+  });
+
   // Step 6: Return memoized function
 
   // Return placeholder that doesn't work
-  const memoized = function () {
-    return undefined;
-  };
-  memoized.cache = {
-    clear: () => {},
-    delete: () => false,
-    has: () => false,
-    get size() {
-      return -1;
-    },
-  };
+  // const memoized = function () {
+  //   return undefined;
+  // };
+  // memoized.cache = {
+  //   clear: () => {},
+  //   delete: () => false,
+  //   has: () => false,
+  //   get size() {
+  //     return -1;
+  //   },
+  // };
   return memoized;
 }
 

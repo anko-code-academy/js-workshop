@@ -20,6 +20,15 @@ class AsyncQueue {
     // this.running = 0;       // Currently running count
     // this.paused = false;    // Paused state
     // this.emptyCallbacks = []; // Callbacks for empty event
+
+    const { concurrency = 1, autoStart = true } = options;
+    this.concurrency = concurrency;
+    this.autoStart = autoStart;
+
+    this.queue = [];
+    this.running = 0;
+    this.paused = false;
+    this.emptyCallbacks = [];
   }
 
   /**
@@ -41,8 +50,19 @@ class AsyncQueue {
     // Step 4: Try to process if autoStart and not paused
 
     // Step 5: Return the promise
+    const { priority = 0 } = options;
 
-    return Promise.resolve(); // Replace with your implementation
+    return new Promise((resolve, reject) => {
+      const taskEntry = { task, priority, resolve, reject };
+
+      this.queue.push(taskEntry);
+
+      this.queue.sort((a, b) => b.priority - a.priority);
+
+      if (!this.paused && this.autoStart) this._process();
+    });
+
+    //return Promise.resolve(); // Replace with your implementation
   }
 
   /**
@@ -51,6 +71,8 @@ class AsyncQueue {
   start() {
     // TODO: Implement start
     // Set paused to false and trigger processing
+    this.paused = false;
+    this._process();
   }
 
   /**
@@ -59,6 +81,7 @@ class AsyncQueue {
   pause() {
     // TODO: Implement pause
     // Set paused to true
+    this.paused = true;
   }
 
   /**
@@ -68,6 +91,7 @@ class AsyncQueue {
     // TODO: Implement clear
     // Empty the queue array
     // Optionally: reject pending promises with an error
+    this.queue = [];
   }
 
   /**
@@ -77,6 +101,9 @@ class AsyncQueue {
   onEmpty(callback) {
     // TODO: Implement onEmpty
     // Store callback to be called when size becomes 0 and nothing running
+    if (this.queue.length === 0 && this.running === 0) {
+      callback();
+    }
   }
 
   /**
@@ -85,7 +112,8 @@ class AsyncQueue {
    */
   get size() {
     // TODO: Return queue length
-    throw new Error("Not implemented");
+    //throw new Error("Not implemented");
+    return this.queue.length;
   }
 
   /**
@@ -94,7 +122,8 @@ class AsyncQueue {
    */
   get pending() {
     // TODO: Return running count
-    throw new Error("Not implemented");
+    //throw new Error("Not implemented");
+    return this.running;
   }
 
   /**
@@ -103,7 +132,8 @@ class AsyncQueue {
    */
   get isPaused() {
     // TODO: Return paused state
-    throw new Error("Not implemented");
+    //throw new Error("Not implemented");
+    return this.paused;
   }
 
   /**
@@ -122,6 +152,20 @@ class AsyncQueue {
     // - On success: resolve the task's promise
     // - On error: reject the task's promise
     // - Always: decrement running, call _process again, check if empty
+    if (this.paused) return;
+    while (this.running < this.concurrency && this.queue.length > 0) {
+      const taskEntry = this.queue.shift();
+      this.running++;
+      Promise.resolve()
+        .then(() => taskEntry.task())
+        .then(value => taskEntry.resolve(value))
+        .catch(err => taskEntry.reject(err))
+        .finally(() => {
+          this.running--;
+          this._process();
+          this._checkEmpty();
+        });
+    }
   }
 
   /**
@@ -130,6 +174,9 @@ class AsyncQueue {
    */
   _checkEmpty() {
     // TODO: If queue is empty and nothing running, call empty callbacks
+    if (this.running === 0 && this.queue.length === 0) {
+      this.emptyCallbacks.forEach((fn) => fn());
+    }
   }
 }
 

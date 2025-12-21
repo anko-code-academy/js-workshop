@@ -10,6 +10,7 @@ class Observable {
    */
   constructor(subscribeFn) {
     // TODO: Store the subscribe function
+    this._subscribeFn = subscribeFn;
     // this._subscribeFn = subscribeFn;
   }
 
@@ -35,7 +36,38 @@ class Observable {
 
     // Step 5: Return subscription object with unsubscribe method
 
-    throw new Error("Not implemented");
+    if (typeof observer === 'function') {
+      observer = { next: observer };
+    }
+
+    let closed = false;
+
+    const subscriber = {
+      next: (value) => {
+        if (!closed && observer.next) observer.next(value);
+      },
+      error: (err) => {
+        if (!closed) {
+          closed = true;
+          if (observer.error) observer.error(err);
+        }
+      },
+      complete: () => {
+        if (!closed) {
+          closed = true;
+          if (observer.complete) observer.complete();
+        }
+      },
+    };
+
+    const cleanup = this._subscribeFn(subscriber);
+    return {
+      unsubscribe: () => {
+        closed = true;
+        if (typeof cleanup === 'function') cleanup();
+      },
+    };
+    //throw new Error("Not implemented");
   }
 
   /**
@@ -51,7 +83,16 @@ class Observable {
     // - Calls fn on each value
     // - Emits transformed value
 
-    return new Observable(() => {}); // Broken: Replace with implementation
+    const source = this;
+    return new Observable((subscriber) => {
+      const sub = source.subscribe({
+        next: (v) => subscriber.next(fn(v)),
+        error: (err) => subscriber.error(err),
+        complete: () => subscriber.complete(),
+      });
+      return () => sub.unsubscribe();
+    });
+    //return new Observable(() => { }); // Broken: Replace with implementation
   }
 
   /**
@@ -66,7 +107,18 @@ class Observable {
     // - Subscribes to source (this)
     // - Only emits values where predicate returns true
 
-    return new Observable(() => {}); // Broken: Replace with implementation
+    const source = this;
+    return new Observable((subscriber) => {
+      const sub = source.subscribe({
+        next: (v) => {
+          if (predicate(v)) subscriber.next(v);
+        },
+        error: (err) => subscriber.error(err),
+        complete: () => subscriber.complete(),
+      });
+      return () => sub.unsubscribe();
+    });
+    //return new Observable(() => { }); // Broken: Replace with implementation
   }
 
   /**
@@ -82,7 +134,23 @@ class Observable {
     // - Emits first `count` values
     // - Completes after `count` values
 
-    return new Observable(() => {}); // Broken: Replace with implementation
+    const source = this;
+    return new Observable((subscriber) => {
+      let taken = 0;
+      const sub = source.subscribe({
+        next: (v) => {
+          if (taken < count) {
+            subscriber.next(v);
+            taken++;
+            if (taken >= count) subscriber.complete();
+          }
+        },
+        error: (err) => subscriber.error(err),
+        complete: () => subscriber.complete(),
+      });
+      return () => sub.unsubscribe();
+    });
+    //return new Observable(() => { }); // Broken: Replace with implementation
   }
 
   /**
@@ -98,7 +166,23 @@ class Observable {
     // - Ignores first `count` values
     // - Emits remaining values
 
-    return new Observable(() => {}); // Broken: Replace with implementation
+    const source = this;
+    return new Observable((subscriber) => {
+      let skipped = 0;
+      const sub = source.subscribe({
+        next: (v) => {
+          if (skipped < count) {
+            skipped++;
+          } else {
+            subscriber.next(v);
+          }
+        },
+        error: (err) => subscriber.error(err),
+        complete: () => subscriber.complete(),
+      });
+      return () => sub.unsubscribe();
+    });
+    //return new Observable(() => { }); // Broken: Replace with implementation
   }
 
   /**
@@ -114,9 +198,15 @@ class Observable {
     // - Completes after last element
 
     return new Observable((subscriber) => {
-      // subscriber.next(...) for each
-      // subscriber.complete()
+      for (const item of array) {
+        subscriber.next(item);
+      }
+      subscriber.complete();
     });
+    // return new Observable((subscriber) => {
+    //   // subscriber.next(...) for each
+    //   // subscriber.complete()
+    // });
   }
 
   /**

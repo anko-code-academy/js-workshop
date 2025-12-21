@@ -26,13 +26,18 @@ function createValidatingProxy(target, validators) {
       // Set property if passes
 
       // Broken: doesn't set at all (fails all tests)
+      if (validators[prop] && !validators[prop](value)) {
+        throw new Error(`Invalid value for ${prop}: ${value}`);
+      }
+      obj[prop] = value;
       return true;
     },
 
     get(obj, prop) {
       // TODO: Implement get trap
       // Broken: returns wrong value
-      return "NOT_IMPLEMENTED";
+      return obj[prop];
+      //return "NOT_IMPLEMENTED";
     },
   });
 }
@@ -50,22 +55,32 @@ function createLoggingProxy(target, logger) {
   return new Proxy(target, {
     get(obj, prop) {
       // TODO: Log 'get' and return value
-      throw new Error("Not implemented");
+      const value = obj[prop];
+      logger('get', prop, value);
+      return value;
+      //throw new Error("Not implemented");
     },
 
     set(obj, prop, value) {
       // TODO: Log 'set' and set value
-      throw new Error("Not implemented");
+      logger('set', prop, value);
+      obj[prop] = value;
+      return true;
+      //throw new Error("Not implemented");
     },
 
     deleteProperty(obj, prop) {
       // TODO: Log 'delete' and delete property
-      throw new Error("Not implemented");
+      logger('delete', prop);
+      return delete obj[prop];
+      //throw new Error("Not implemented");
     },
 
     has(obj, prop) {
       // TODO: Log 'has' and return result
-      throw new Error("Not implemented");
+      logger('has', prop);
+      return prop in obj;
+      //throw new Error("Not implemented");
     },
   });
 }
@@ -82,6 +97,7 @@ function createCachingProxy(target, methodNames) {
 
   // Create cache storage
   // const cache = new Map();
+  const cache = new Map();
 
   return new Proxy(target, {
     get(obj, prop) {
@@ -95,7 +111,20 @@ function createCachingProxy(target, methodNames) {
 
       // Otherwise, return property normally
 
-      throw new Error("Not implemented");
+      const orig = obj[prop];
+      if (methodNames.includes(prop) && typeof orig === 'function') {
+        return function (...args) {
+          const key = JSON.stringify(args);
+          if (!cache.has(prop)) cache.set(prop, new Map());
+          const methodCache = cache.get(prop);
+          if (methodCache.has(key)) return methodCache.get(key);
+          const result = orig.apply(obj, args);
+          methodCache.set(key, result);
+          return result;
+        };
+      }
+      return orig;
+      //throw new Error("Not implemented");
     },
   });
 }
@@ -119,20 +148,26 @@ function createAccessProxy(target, permissions) {
       // TODO: Check if prop is in readable
       // Throw if not allowed
       // Broken: returns wrong value
-      return "NOT_IMPLEMENTED";
+      if (!readable.includes(prop)) throw new Error(`Property ${prop} not readable`);
+      return obj[prop];
+      //return "NOT_IMPLEMENTED";
     },
 
     set(obj, prop, value) {
       // TODO: Check if prop is in writable
       // Throw if not allowed
       // Broken: doesn't actually set
+      if (!writable.includes(prop)) throw new Error(`Property ${prop} not writable`);
+      obj[prop] = value;
       return true;
     },
 
     deleteProperty(obj, prop) {
       // TODO: Only allow if in writable
       // Broken: doesn't delete
-      return true;
+      if (!writable.includes(prop)) throw new Error(`Property ${prop} not deletable`);
+      return delete obj[prop];
+      //return true;
     },
   });
 }
@@ -156,12 +191,23 @@ function createLazyProxy(loader) {
         // TODO: Load instance on first access
         // if (!loaded) { instance = loader(); loaded = true; }
         // return instance[prop]
-        throw new Error("Not implemented");
+        if (!loaded) {
+          instance = loader();
+          loaded = true;
+        }
+        return instance[prop];
+        //throw new Error("Not implemented");
       },
 
       set(obj, prop, value) {
         // TODO: Load instance if needed, then set
-        throw new Error("Not implemented");
+        if (!loaded) {
+          instance = loader();
+          loaded = true;
+        }
+        instance[prop] = value;
+        return true;
+        //throw new Error("Not implemented");
       },
     },
   );
@@ -180,12 +226,20 @@ function createObservableProxy(target, onChange) {
   return new Proxy(target, {
     set(obj, prop, value) {
       // TODO: Call onChange(prop, value, oldValue) on change
-      throw new Error("Not implemented");
+      const oldValue = obj[prop];
+      obj[prop] = value;
+      onChange(prop, value, oldValue);
+      return true;
+      //throw new Error("Not implemented");
     },
 
     deleteProperty(obj, prop) {
       // TODO: Call onChange on delete
-      throw new Error("Not implemented");
+      const oldValue = obj[prop];
+      const deleted = delete obj[prop];
+      if (deleted) onChange(prop, undefined, oldValue);
+      return deleted;
+      //throw new Error("Not implemented");
     },
   });
 }
