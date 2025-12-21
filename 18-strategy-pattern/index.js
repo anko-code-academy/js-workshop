@@ -15,16 +15,19 @@ class SortContext {
   constructor(strategy) {
     // TODO: Store strategy
     // this.strategy = strategy;
+    this.strategy = strategy;
   }
 
   setStrategy(strategy) {
     // TODO: Update strategy
+    this.strategy = strategy;
   }
 
   sort(array) {
     // TODO: Delegate to strategy
     // Return sorted copy, don't mutate original
-    throw new Error("Not implemented");
+    return this.strategy.sort(array.slice());
+    // throw new Error("Not implemented");
   }
 }
 
@@ -36,7 +39,17 @@ class BubbleSort {
     // TODO: Implement bubble sort
     // Return new sorted array
 
-    return ["NOT_IMPLEMENTED"]; // Broken: Replace with implementation
+    const arr = array.slice();
+    const n = arr.length;
+    for (let i = 0; i < n - 1; i++) {
+      for (let j = 0; j < n - i - 1; j++) {
+        if (arr[j] > arr[j + 1]) {
+          [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
+        }
+      }
+    }
+    return arr;
+    //return ["NOT_IMPLEMENTED"]; // Broken: Replace with implementation
   }
 }
 
@@ -48,7 +61,17 @@ class QuickSort {
     // TODO: Implement quick sort
     // Return new sorted array
 
-    return []; // Broken: Replace with implementation
+    if (array.length <= 1) return array.slice();
+    const arr = array.slice();
+    const p = arr[0];
+    const left = [];
+    const right = [];
+    for (let i = 1; i < arr.length; i++) {
+      if (arr[i] < p) left.push(arr[i]);
+      else right.push(arr[i]);
+    }
+    return [...this.sort(left), p, ...this.sort(right)];
+    //return []; // Broken: Replace with implementation
   }
 }
 
@@ -60,7 +83,19 @@ class MergeSort {
     // TODO: Implement merge sort
     // Return new sorted array
 
-    return []; // Broken: Replace with implementation
+    if (array.length <= 1) return array.slice();
+    const arr = array.slice();
+    const mid = Math.floor(arr.length / 2);
+    const left = this.sort(arr.slice(0, mid));
+    const right = this.sort(arr.slice(mid));
+
+    const merged = [];
+    while (left.length && right.length) {
+      if (left[0] <= right[0]) merged.push(left.shift());
+      else merged.push(right.shift());
+    }
+    return merged.concat(left, right);
+    //return []; // Broken: Replace with implementation
   }
 }
 
@@ -76,15 +111,18 @@ class MergeSort {
 class PricingContext {
   constructor(strategy) {
     // TODO: Store strategy
+    this.strategy = strategy;
   }
 
   setStrategy(strategy) {
     // TODO: Update strategy
+    this.strategy = strategy;
   }
 
   calculateTotal(items) {
     // TODO: Delegate to strategy
-    throw new Error("Not implemented");
+    return this.strategy.calculate(items);
+    //throw new Error("Not implemented");
   }
 }
 
@@ -94,7 +132,8 @@ class PricingContext {
 class RegularPricing {
   calculate(items) {
     // TODO: Sum all item prices
-    throw new Error("Not implemented");
+    return items.reduce((sum, item) => sum + item.price, 0);
+    //throw new Error("Not implemented");
   }
 }
 
@@ -105,12 +144,15 @@ class PercentageDiscount {
   constructor(percentage) {
     // TODO: Store percentage (0-100)
     // this.percentage = percentage;
+    this.percentage = percentage;
   }
 
   calculate(items) {
     // TODO: Apply percentage discount
     // total * (1 - percentage/100)
-    throw new Error("Not implemented");
+    const total = items.reduce((sum, item) => sum + item.price, 0);
+    return total * (1 - this.percentage / 100);
+    //throw new Error("Not implemented");
   }
 }
 
@@ -121,12 +163,15 @@ class FixedDiscount {
   constructor(amount) {
     // TODO: Store fixed discount amount
     // this.amount = amount;
+    this.amount = amount;
   }
 
   calculate(items) {
     // TODO: Subtract fixed amount from total
     // Don't go below 0
-    throw new Error("Not implemented");
+    const total = items.reduce((sum, item) => sum + item.price, 0);
+    return Math.max(0, total - this.amount);
+    //throw new Error("Not implemented");
   }
 }
 
@@ -137,7 +182,13 @@ class BuyOneGetOneFree {
   calculate(items) {
     // TODO: Every second item is free
     // Sort by price desc, charge only every other item
-    throw new Error("Not implemented");
+    const sorted = items
+      .slice()
+      .sort((a, b) => b.price - a.price);
+    return sorted
+      .filter((_, idx) => idx % 2 === 0)
+      .reduce((sum, item) => sum + item.price, 0);
+    //throw new Error("Not implemented");
   }
 }
 
@@ -151,11 +202,18 @@ class TieredDiscount {
     // TODO: Store tiers
     // tiers = [{ threshold: 100, discount: 10 }, { threshold: 200, discount: 20 }]
     // this.tiers = tiers;
+    this.tiers = tiers;
   }
 
   calculate(items) {
     // TODO: Apply tier discount based on subtotal
-    throw new Error("Not implemented");
+    const total = items.reduce((sum, item) => sum + item.price, 0);
+    let discount = 0;
+    for (const tier of this.tiers) {
+      if (total >= tier.threshold) discount = tier.discount;
+    }
+    return total * (1 - discount / 100);
+    //throw new Error("Not implemented");
   }
 }
 
@@ -169,15 +227,18 @@ class TieredDiscount {
 class ValidationContext {
   constructor(strategy) {
     // TODO: Store strategy
+    this.strategy = strategy;
   }
 
   setStrategy(strategy) {
     // TODO: Update strategy
+    this.strategy = strategy;
   }
 
   validate(data) {
     // TODO: Delegate to strategy
-    throw new Error("Not implemented");
+    return this.strategy.validate(data);
+    //throw new Error("Not implemented");
   }
 }
 
@@ -194,7 +255,18 @@ class StrictValidation {
     // TODO: Validate that name, email, and age are all present and valid
     // Return { valid: boolean, errors: string[] }
     // Example: { valid: false, errors: ["Name is required", "Email is required"] }
-    throw new Error("Not implemented");
+    const errors = [];
+    if (!data.name || typeof data.name !== 'string' || !data.name.trim()) {
+      errors.push('Name is required');
+    }
+    if (!data.email || typeof data.email !== 'string' || !data.email.trim()) {
+      errors.push('Email is required');
+    }
+    if (typeof data.age !== 'number') {
+      errors.push('Age is required');
+    }
+    return { valid: errors.length === 0, errors };
+    //throw new Error("Not implemented");
   }
 }
 
@@ -208,7 +280,8 @@ class LenientValidation {
   validate(data) {
     // TODO: Always return valid: true, errors: []
     // This strategy has no validation rules
-    return { valid: false, errors: ["Not implemented"] }; // Broken: Replace with implementation
+    return { valid: true, errors: [] };
+    //return { valid: false, errors: ["Not implemented"] }; // Broken: Replace with implementation
   }
 }
 
@@ -225,20 +298,24 @@ class StrategyRegistry {
   constructor() {
     // TODO: Initialize registry map
     // this.strategies = new Map();
+    this.strategies = new Map();
   }
 
   register(name, strategy) {
     // TODO: Store strategy by name
+    this.strategies.set(name, strategy);
   }
 
   get(name) {
     // TODO: Return strategy by name
-    throw new Error("Not implemented");
+    return this.strategies.get(name) || null;
+    //throw new Error("Not implemented");
   }
 
   has(name) {
     // TODO: Check if strategy exists
-    throw new Error("Not implemented");
+    return this.strategies.has(name);
+    //throw new Error("Not implemented");
   }
 }
 
